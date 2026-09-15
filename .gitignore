@@ -1,0 +1,26 @@
+# Real ledger exports and everything derived from them never enter Git.
+data/
+*.lftl
+*-backup-*.json
+!samples/*.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Secrets and local settings
+.env
+.env.*
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

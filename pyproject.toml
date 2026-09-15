@@ -12,6 +12,7 @@ dependencies = [
     "requests>=2.32",
     "pydantic>=2.7",
     "ollama>=0.4",
+    "matplotlib>=3.9",
 ]
 
 [project.optional-dependencies]

@@ -4,7 +4,9 @@ under the data directory (git-ignored) or to stdout."""
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -33,6 +35,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     disposition = sub.add_parser("disposition", help="disposition effect (Odean 1998)")
     disposition.add_argument("backup")
+
+    extract = sub.add_parser("extract", help="break every note into fields with the local model")
+    extract.add_argument("backup")
+    extract.add_argument("--model", default=None, help="Ollama model name (default qwen2.5:7b)")
+    extract.add_argument("--gold", default=None, help="intended labels JSON to score against")
+    extract.add_argument("--baseline", action="store_true", help="also run the single-prompt baseline")
+    extract.add_argument("--limit", type=int, default=None, help="only the first N notes")
+    extract.add_argument("--out", default=None, help="JSONL path (default: <data-dir>/notes_fields.jsonl)")
+
+    mirror = sub.add_parser("mirror", help="layer 1 and 2: the mirror table, grouped scores, silence, charts")
+    mirror.add_argument("backup")
+    mirror.add_argument("--fields", default=None, help="notes_fields.jsonl from `extract` (default: <data-dir>/notes_fields.jsonl)")
+    mirror.add_argument("--charts-dir", default=None, help="where to write the PNG charts (default: <data-dir>/charts)")
+
+    look = sub.add_parser("look", help="layer 3: a thought now, similar moments then, what happened next")
+    look.add_argument("backup")
+    look.add_argument("thought")
+    look.add_argument("--fields", default=None)
+    look.add_argument("--model", default=None)
     return parser
 
 
@@ -45,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "coverage":
         print(coverage_report(compute_coverage(trades)))
         return 0
+
+    if args.command == "extract":
+        return run_extract(args, trades, data_dir)
 
     store = CandleStore(data_dir)
     markets = ensure_candles(backup, trades, store)
@@ -69,8 +93,117 @@ def main(argv: list[str] | None = None) -> int:
         print(compute_disposition(trades, store, markets).report())
         return 0
 
+    if args.command in ("mirror", "look"):
+        from .mirror import chart_by_emotion, chart_timeline, group_scores, load_fields, mirror_table, silence_statistics
+
+        fields_path = Path(args.fields) if args.fields else data_dir / "notes_fields.jsonl"
+        fields_by_id = load_fields(fields_path)
+        scored = score_trades(trades, store, markets)
+        table = mirror_table(scored, fields_by_id)
+        pd.set_option("display.width", 200)
+
+        if args.command == "mirror":
+            charts_dir = Path(args.charts_dir) if args.charts_dir else data_dir / "charts"
+            charts_dir.mkdir(parents=True, exist_ok=True)
+            print("Mean 30-day score by emotion (stated emotions only, n >= 2):")
+            print(group_scores(table[table["emotion"] != "silent"], "emotion").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
+            print("\nBy reason:")
+            print(group_scores(table[table["reason"] != "silent"], "reason").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
+            print("\nSilent vs with note (30 days):")
+            print(silence_statistics(table).to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
+            print("\nDisposition effect:")
+            print(compute_disposition(trades, store, markets).report())
+            a = chart_by_emotion(table, charts_dir / "by_emotion_30d.png")
+            b = chart_timeline(table, charts_dir / "timeline_30d.png")
+            table.to_csv(data_dir / "mirror_table.csv", index=False)
+            print(f"\ncharts: {a}, {b}; table: {data_dir / 'mirror_table.csv'}")
+            return 0
+
+        from .agents.client import DEFAULT_MODEL, LocalModel
+        from .agents.pipeline import ExtractionPipeline
+        from .agents.summarizer import Summarizer
+        from .look import build_facts, template_summary
+
+        model = LocalModel(model=args.model or DEFAULT_MODEL)
+        run = ExtractionPipeline(model).run(args.thought)
+        facts = build_facts(run.fields, table)
+        print("Fields:", run.fields.model_dump_json(exclude={"evidence", "summary_en"}))
+        print("\nFact sheet:\n" + facts.sheet())
+        paragraph, source = Summarizer(model).run(facts.sheet(), template_summary(facts))
+        print(f"\nMirror ({source}):\n{paragraph}")
+        return 0
+
     return 1
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
+    from .agents.baseline import Baseline
+    from .agents.client import DEFAULT_MODEL, LocalModel
+    from .agents.pipeline import ExtractionPipeline
+    from .evaluate import load_gold, score, stated_count
+
+    noted = trades[trades["has_raw_text"]]
+    if args.limit:
+        noted = noted.head(args.limit)
+    model = LocalModel(model=args.model or DEFAULT_MODEL)
+    pipeline = ExtractionPipeline(model)
+    baseline = Baseline(LocalModel(model=args.model or DEFAULT_MODEL)) if args.baseline else None
+
+    out = Path(args.out) if args.out else data_dir / "notes_fields.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fields_by_id, baseline_by_id = {}, {}
+    rounds, accepted, dropped, repaired = [], 0, 0, 0
+    started = time.perf_counter()
+    with out.open("w", encoding="utf-8") as handle:
+        for index, row in enumerate(noted.itertuples(), start=1):
+            run = pipeline.run(row.raw_text)
+            fields_by_id[row.trade_id] = run.fields
+            rounds.append(run.rounds)
+            accepted += int(run.accepted)
+            dropped += len(run.dropped)
+            repaired += len(run.repaired)
+            record = {
+                "trade_id": row.trade_id,
+                "note": row.raw_text,
+                "fields": run.fields.model_dump(),
+                "rounds": run.rounds,
+                "accepted": run.accepted,
+                "problems": [h.problems for h in run.history],
+                "repaired": run.repaired,
+                "dropped": run.dropped,
+            }
+            if baseline:
+                base = baseline.run(row.raw_text)
+                baseline_by_id[row.trade_id] = base
+                record["baseline"] = base.model_dump()
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(f"[{index}/{len(noted)}] {row.trade_id} rounds={run.rounds} accepted={run.accepted} "
+                  f"stated={stated_count(run.fields)} dropped={run.dropped}", flush=True)
+
+    elapsed = time.perf_counter() - started
+    print()
+    print(f"Notes: {len(noted)}  accepted: {accepted}  mean rounds: {sum(rounds) / len(rounds):.2f}  "
+          f"evidence re-asked: {repaired}  fields dropped: {dropped}")
+    print(f"Wall time: {elapsed:.0f}s  model time: {model.total_seconds():.0f}s  "
+          f"calls: {len(model.calls)}  per note: {elapsed / len(noted):.1f}s")
+    if baseline:
+        print(f"Baseline model time: {baseline.model.total_seconds():.0f}s  calls: {len(baseline.model.calls)}")
+    if args.gold:
+        gold = load_gold(args.gold)
+        print("\nMulti-agent:")
+        result = score(fields_by_id, gold)
+        print(result.report())
+        for miss in result.misses:
+            print(f"    miss {miss[0]} {miss[1]}: got {miss[2]!r}, expected one of {miss[3]}")
+        if baseline:
+            print("\nBaseline:")
+            base_result = score(baseline_by_id, gold)
+            print(base_result.report())
+            for miss in base_result.misses:
+                print(f"    miss {miss[0]} {miss[1]}: got {miss[2]!r}, expected one of {miss[3]}")
+    print(f"\nrecords written to {out}")
+    return 0

@@ -48,6 +48,11 @@ ledger-mirror coverage samples/sample_backup.json     # how many trades carry a 
 ledger-mirror candles  samples/sample_backup.json     # download and cache hourly candles
 ledger-mirror outcomes samples/sample_backup.json     # score every trade at 1/7/30/60/90/120 days
 ledger-mirror disposition samples/sample_backup.json  # disposition effect, Odean (1998)
+
+# the ones below need Ollama running (`ollama serve`) and a pulled model
+ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline
+ledger-mirror mirror  samples/sample_backup.json     # layer 1 + 2: tables, silence, disposition, two charts
+ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"
 ```
 
-Start Ollama first when a command needs a language model: `ollama serve`.
+`docs/design.md` explains the agents, the feedback loop and the parameter choices.

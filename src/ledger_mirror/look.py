@@ -69,6 +69,9 @@ def build_facts(now: NoteFields, table: pd.DataFrame, horizons=(7, 30, 90)) -> F
         if subset.empty:
             continue
         facts.lines.append(f"Of those, {len(subset)} were {trade_type}s.")
+        too_recent = int(subset[f"score_{horizons[0]}d"].isna().sum())
+        if too_recent:
+            facts.lines.append(f"  {too_recent} of them are too recent to score at any horizon yet.")
         for n in horizons:
             col = f"score_{n}d"
             due = subset[col].dropna()

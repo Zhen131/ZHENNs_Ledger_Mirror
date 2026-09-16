@@ -66,6 +66,8 @@ class HttpSession:
                 if response.status_code == 429:
                     time.sleep(2.0 * (attempt + 1))
                     continue
+                if response.status_code == 400:
+                    raise CandleFetchError(f"GET {url} rejected: {response.text[:200]}")
                 response.raise_for_status()
                 time.sleep(self.pause_seconds)
                 return response.json()

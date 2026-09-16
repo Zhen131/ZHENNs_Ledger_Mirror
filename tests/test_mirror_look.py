@@ -68,3 +68,8 @@ def test_facts_are_counts_only_and_template_has_no_advice():
     assert violates("You should buy the dip now") == ["you should"]
     assert violates("Last time you bought after a surge.") == []
     assert DISCLAIMER.endswith("not investment advice.")
+
+
+def test_guard_catches_chinese_advice_too():
+    assert violates("过去三次你都亏了，建议这次别买。") == ["建议"]
+    assert violates("过去三次你都亏了。") == []

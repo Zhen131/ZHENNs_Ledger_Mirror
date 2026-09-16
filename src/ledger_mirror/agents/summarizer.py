@@ -23,7 +23,8 @@ SYSTEM = """You write a short mirror for a trader: a few plain sentences that re
 
 FORBIDDEN = re.compile(
     r"\b(you should|should|consider|recommend|advice|advise|better to|avoid|wait for|good time|bad time|"
-    r"you could buy|you could sell|time to buy|time to sell|now is)\b",
+    r"you could buy|you could sell|time to buy|time to sell|now is)\b"
+    r"|建议|应该|不妨|最好|可以考虑|值得|不要买|不要卖|该买|该卖|入场|离场|抄底|逃顶",
     re.IGNORECASE,
 )
 

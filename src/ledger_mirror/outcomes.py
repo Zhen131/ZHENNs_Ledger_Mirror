@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 from .backup import Backup
-from .prices import CandleStore, Provider, coverage_window, market_symbol
+from .prices import CandleFetchError, CandleStore, Provider, coverage_window, market_symbol
 
 DEFAULT_HORIZONS = (1, 7, 30, 60, 90, 120)
 
@@ -52,7 +52,14 @@ def ensure_candles(
             provider, symbol = override, market_symbol(asset, override)
         else:
             provider, symbol = provider_for(backup, asset)
-        store.ensure(provider, symbol, start, end)
+        try:
+            store.ensure(provider, symbol, start, end)
+        except CandleFetchError:
+            if provider == "okx":
+                raise
+            # Binance does not list this asset (e.g. an exchange token); try OKX.
+            provider, symbol = "okx", market_symbol(asset, "okx")
+            store.ensure(provider, symbol, start, end)
         markets[asset] = (provider, symbol)
     return markets
 

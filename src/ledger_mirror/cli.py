@@ -23,6 +23,7 @@ from .prices import CandleStore
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ledger-mirror")
     parser.add_argument("--data-dir", default="data", help="cache and output directory (git-ignored)")
+    parser.add_argument("--offline", action="store_true", help="never fetch candles: use the cache as it is; moments past its end count as not due")
     sub = parser.add_subparsers(dest="command", required=True)
 
     coverage = sub.add_parser("coverage", help="how many trades carry the trader's own words; counts only")
@@ -116,8 +117,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "extract":
         return run_extract(args, trades, data_dir)
 
-    store = CandleStore(data_dir)
+    store = CandleStore(data_dir, offline=args.offline)
     markets = ensure_candles(backup, trades, store)
+    if args.offline:
+        print(store.offline_note())
 
     if args.command == "candles":
         for asset, (provider, symbol) in markets.items():
@@ -417,11 +420,13 @@ def run_make_demo(args, data_dir: Path) -> int:
 
     from .checkup import compare_checkups, compute_checkup
 
-    store = CandleStore(data_dir)
+    store = CandleStore(data_dir, offline=args.offline)
     original = parse_backup(raw)
     original_trades = mark_non_decisions(trades_frame(original), original.asset_transfers, {str(i) for i in excluded})
     demo_trades = mark_non_decisions(trades_frame(demo_backup), demo_backup.asset_transfers, set(excluded_demo))
     markets = ensure_candles(original, original_trades, store)
+    if args.offline:
+        print(store.offline_note())
     left = compute_checkup(score_trades(original_trades, store, markets, now=now), store, markets, now=now)
     right = compute_checkup(score_trades(demo_trades, store, markets, now=now), store, markets, now=now)
     worst, bad = compare_checkups(left, right, rel_tol=1e-6)

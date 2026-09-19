@@ -52,6 +52,11 @@ def ensure_candles(
             provider, symbol = override, market_symbol(asset, override)
         else:
             provider, symbol = provider_for(backup, asset)
+        if getattr(store, "offline", False) and not store.has_cache(provider, symbol):
+            # Offline: use whichever provider's cache exists (an earlier online run may have fallen back to OKX).
+            other = ("okx", market_symbol(asset, "okx")) if provider == "binance" else ("binance", market_symbol(asset, "binance"))
+            if store.has_cache(*other):
+                provider, symbol = other
         try:
             store.ensure(provider, symbol, start, end)
         except CandleFetchError:

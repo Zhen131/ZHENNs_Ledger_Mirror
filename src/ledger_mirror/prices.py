@@ -159,6 +159,7 @@ class CandleStore:
         self,
         data_dir: str | Path,
         fetchers: dict[Provider, Fetcher] | None = None,
+        offline: bool = False,
     ) -> None:
         self.dir = Path(data_dir) / "candles"
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -166,6 +167,8 @@ class CandleStore:
             "binance": fetch_binance_hourly,
             "okx": fetch_okx_hourly,
         }
+        self.offline = offline
+        self.gaps: list[tuple[Provider, str, datetime, datetime | None]] = []  # (provider, symbol, wanted end, cached end)
         self._frames: dict[tuple[Provider, str], pd.DataFrame] = {}
 
     def path(self, provider: Provider, symbol: str) -> Path:
@@ -184,7 +187,12 @@ class CandleStore:
     def ensure(
         self, provider: Provider, symbol: str, start: datetime, end: datetime
     ) -> pd.DataFrame:
-        """Make sure the cache covers [start, end]; fetch the missing part."""
+        """Make sure the cache covers [start, end]; fetch the missing part.
+
+        Offline, nothing is fetched: the cache is used as it is and the gap
+        is recorded in ``gaps`` (a moment past the cached end is simply "not
+        due" to every caller).
+        """
         frame = self.load(provider, symbol)
         start_ms = to_ms(start) - (to_ms(start) % HOUR_MS)
         end_ms = to_ms(end)
@@ -193,6 +201,10 @@ class CandleStore:
             have_start = int(frame["open_time_ms"].min())
             have_end = int(frame["open_time_ms"].max())
             need_fetch = start_ms < have_start or end_ms - HOUR_MS > have_end
+        if need_fetch and self.offline:
+            cached_end = None if frame.empty else from_ms(int(frame["open_time_ms"].max()))
+            self.gaps.append((provider, symbol, end, cached_end))
+            return frame
         if need_fetch:
             fetch_start = start if frame.empty else min(start, from_ms(int(frame["open_time_ms"].min())))
             fetched = self.fetchers[provider](symbol, fetch_start, end)
@@ -200,6 +212,19 @@ class CandleStore:
             self._frames[(provider, symbol)] = frame
             frame.to_csv(self.path(provider, symbol), index=False)
         return frame
+
+    def has_cache(self, provider: Provider, symbol: str) -> bool:
+        return self.path(provider, symbol).exists()
+
+    def offline_note(self) -> str:
+        """One line per asset whose cache stops before what was asked for."""
+        if not self.gaps:
+            return "offline: every candle range is covered by the cache"
+        parts = []
+        for provider, symbol, wanted, cached in self.gaps:
+            have = "no candles at all" if cached is None else f"cache ends {cached:%Y-%m-%d %H:%M} UTC"
+            parts.append(f"{provider} {symbol}: {have}, wanted up to {wanted:%Y-%m-%d %H:%M} UTC")
+        return "offline: not fetching; moments past the cached end count as not due — " + "; ".join(parts)
 
     def close_at(self, provider: Provider, symbol: str, moment: datetime) -> float | None:
         """Close of the hourly candle containing ``moment``; None if not cached."""

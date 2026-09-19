@@ -51,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--gold", default=None, help="intended labels JSON to score against")
     extract.add_argument("--baseline", action="store_true", help="also run the single-prompt baseline")
     extract.add_argument("--limit", type=int, default=None, help="only the first N notes")
+    extract.add_argument("--notes", default=None, help="notes_sources.json from `ingest-recall`: its sentences replace or add to the ledger's own words")
     extract.add_argument("--out", default=None, help="JSONL path (default: <data-dir>/notes_fields.jsonl)")
 
     mirror = sub.add_parser("mirror", help="layer 1 and 2: the mirror table, grouped scores, silence, charts")
@@ -193,16 +194,50 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
+def sentences_to_extract(trades: pd.DataFrame, notes: dict[str, dict[str, str]] | None = None) -> list[tuple[str, str, str]]:
+    """(trade_id, text, source) for every sentence to break into fields.
+
+    A trade with the trader's own words in the ledger contributes them
+    (``at_the_time``); an entry in ``notes_sources.json`` replaces those words
+    or adds a sentence to a trade that had none. Whether the trade is a
+    decision does not matter here: every sentence is worth reading.
+    """
+    notes = notes or {}
+    rows: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    for row in trades.itertuples():
+        trade_id = str(row.trade_id)
+        entry = notes.get(trade_id)
+        if entry and entry.get("text"):
+            rows.append((trade_id, entry["text"], entry.get("source", "recalled")))
+            seen.add(trade_id)
+        elif bool(getattr(row, "has_words", False)) and isinstance(row.words, str):
+            rows.append((trade_id, row.words, "at_the_time"))
+            seen.add(trade_id)
+    for trade_id, entry in notes.items():
+        if trade_id not in seen and entry.get("text"):
+            rows.append((trade_id, entry["text"], entry.get("source", "recalled")))
+    return rows
+
+
 def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
     from .agents.baseline import Baseline
     from .agents.client import DEFAULT_MODEL, LocalModel
     from .agents.pipeline import ExtractionPipeline
     from .evaluate import filled_counts, load_gold, score, score_keywords, stated_count
+    from .recall import load_notes_sources
     from .schema import KEYWORD_FIELDS, STATED_FIELDS
 
-    noted = trades[trades["has_raw_text"]]
+    notes = load_notes_sources(args.notes)
+    sentences = sentences_to_extract(trades, notes)
+    unknown = sum(1 for trade_id, _, _ in sentences if trade_id not in set(trades["trade_id"].astype(str)))
     if args.limit:
-        noted = noted.head(args.limit)
+        sentences = sentences[: args.limit]
+    if not sentences:
+        print("没有可评的句子 (no sentence to extract: no trade carries the trader's own words and --notes is empty)")
+        return 0
+    if unknown:
+        print(f"note: {unknown} sentence(s) in --notes belong to trade ids not in this export; they are still extracted")
     model = LocalModel(model=args.model or DEFAULT_MODEL)
     pipeline = ExtractionPipeline(model)
     baseline = Baseline(LocalModel(model=args.model or DEFAULT_MODEL)) if args.baseline else None
@@ -211,18 +246,21 @@ def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     fields_by_id, baseline_by_id = {}, {}
     rounds, accepted, dropped, repaired = [], 0, 0, 0
+    sources: dict[str, int] = {}
     started = time.perf_counter()
     with out.open("w", encoding="utf-8") as handle:
-        for index, row in enumerate(noted.itertuples(), start=1):
-            run = pipeline.run(row.raw_text)
-            fields_by_id[row.trade_id] = run.fields
+        for index, (trade_id, text, source) in enumerate(sentences, start=1):
+            sources[source] = sources.get(source, 0) + 1
+            run = pipeline.run(text)
+            fields_by_id[trade_id] = run.fields
             rounds.append(run.rounds)
             accepted += int(run.accepted)
             dropped += len(run.dropped)
             repaired += len(run.repaired)
             record = {
-                "trade_id": row.trade_id,
-                "note": row.raw_text,
+                "trade_id": trade_id,
+                "note": text,
+                "source": source,
                 "fields": run.fields.model_dump(),
                 "rounds": run.rounds,
                 "accepted": run.accepted,
@@ -231,19 +269,20 @@ def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
                 "dropped": run.dropped,
             }
             if baseline:
-                base = baseline.run(row.raw_text)
-                baseline_by_id[row.trade_id] = base
+                base = baseline.run(text)
+                baseline_by_id[trade_id] = base
                 record["baseline"] = base.model_dump()
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            print(f"[{index}/{len(noted)}] {row.trade_id} rounds={run.rounds} accepted={run.accepted} "
+            print(f"[{index}/{len(sentences)}] {trade_id} ({source}) rounds={run.rounds} accepted={run.accepted} "
                   f"stated={stated_count(run.fields)} dropped={run.dropped}", flush=True)
 
     elapsed = time.perf_counter() - started
+    noted = sentences
     print()
-    print(f"Notes: {len(noted)}  accepted: {accepted}  mean rounds: {sum(rounds) / len(rounds):.2f}  "
-          f"evidence re-asked: {repaired}  fields dropped: {dropped}")
+    print(f"Sentences: {len(sentences)} (" + ", ".join(f"{k} {v}" for k, v in sorted(sources.items())) + f")  accepted: {accepted}  "
+          f"mean rounds: {sum(rounds) / len(rounds):.2f}  evidence re-asked: {repaired}  fields dropped: {dropped}")
     print(f"Wall time: {elapsed:.0f}s  model time: {model.total_seconds():.0f}s  "
-          f"calls: {len(model.calls)}  per note: {elapsed / len(noted):.1f}s")
+          f"calls: {len(model.calls)}  per sentence: {elapsed / len(sentences):.1f}s")
     if baseline:
         print(f"Baseline model time: {baseline.model.total_seconds():.0f}s  calls: {len(baseline.model.calls)}")
     def print_filled(label: str, by_id: dict) -> None:
@@ -275,7 +314,7 @@ def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
                 print(f"    miss {miss[0]} {miss[1]}: got {miss[2]!r}, expected one of {miss[3]}")
             print(
                 f"\nSummary: accuracy multi-agent {result.accuracy:.1%} vs baseline {base_result.accuracy:.1%}; "
-                f"wrong fields {result.wrong} vs {base_result.wrong}; seconds per note {elapsed / len(noted):.1f}"
+                f"wrong fields {result.wrong} vs {base_result.wrong}; seconds per sentence {elapsed / len(noted):.1f}"
             )
     print(f"\nrecords written to {out}")
     return 0

@@ -115,7 +115,7 @@ def test_cli_writes_three_files_and_overwrites(tmp_path):
     path = tmp_path / "sheet.md"
     path.write_text(sheet(ROWS, IDS), encoding="utf-8")
     out = tmp_path / "out"
-    assert main(["ingest-recall", str(path), "--backup", str(SAMPLE), "--out", str(out)]) == 0
+    assert main(["--data-dir", str(tmp_path), "ingest-recall", str(path), "--backup", str(SAMPLE), "--out", str(out)]) == 0
     notes = json.loads((out / "notes_sources.json").read_text(encoding="utf-8"))
     assert json.loads((out / "excluded_trade_ids.json").read_text(encoding="utf-8")) == ["trade-sample-001"]
     gold = json.loads((out / "gold.json").read_text(encoding="utf-8"))
@@ -125,4 +125,4 @@ def test_cli_writes_three_files_and_overwrites(tmp_path):
     assert notes["trade-sample-004"]["source"] == "recalled"
     assert "trade-sample-005" not in gold and "trade-sample-004" in gold
     assert sum(1 for v in notes.values() if v["source"] == "at_the_time") == 43
-    assert main(["ingest-recall", str(path), "--backup", str(SAMPLE), "--out", str(out)]) == 0  # rerun overwrites
+    assert main(["--data-dir", str(tmp_path), "ingest-recall", str(path), "--backup", str(SAMPLE), "--out", str(out)]) == 0  # rerun overwrites

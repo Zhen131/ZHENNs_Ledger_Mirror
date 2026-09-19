@@ -16,8 +16,10 @@ arithmetic is ``decimal.Decimal``; nothing is ever formatted with
 
 Privacy: ``rawText`` is removed from every trade and ``note`` from every
 trade without a sentence in ``notes_sources.json`` (the history tool's
-template sentences quote real quantities); a transfer or price-snapshot
-``note`` containing a digit is removed too.
+template sentences quote real quantities); every transfer and
+price-snapshot ``note`` is removed as well (free text that may name a
+quantity in any script). Optional ``quantitySortKey`` / ``totalValueSortKey``
+are scaled like the values they mirror.
 """
 
 from __future__ import annotations
@@ -30,14 +32,13 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal, InvalidOperati
 from pathlib import Path
 from typing import Any
 
-from .backup import trade_moment_utc
+from zoneinfo import ZoneInfo
 
 DECIMAL_PATTERN = re.compile(r"^-?(?:0|[1-9]\d*)(?:\.\d+)?$")
 MAX_PLACES = 18
 TOTAL_VALUE_PLACES = 8
 TOTAL_VALUE_TOLERANCE = Decimal("0.01")
 K_MAX_PLACES = 6
-DIGIT = re.compile(r"\d")
 
 
 class DemoLedgerError(ValueError):
@@ -52,6 +53,7 @@ class DemoReport:
     notes_written: int = 0
     notes_by_source: dict[str, int] = field(default_factory=dict)
     total_value_recomputed: int = 0
+    total_value_rounded_to_8_places: int = 0
     values_cut_to_18_places: int = 0
     transfer_notes_dropped: int = 0
     snapshot_notes_dropped: int = 0
@@ -65,9 +67,9 @@ class DemoReport:
                 f"trades {self.trades}, transfers {self.transfers}, price snapshots {self.price_snapshots}",
                 f"opening deposit dated {self.deposit_date}; cash stayed >= 0 throughout: {self.cash_never_below_zero}",
                 f"notes written into trades: {self.notes_written} ({sources}); rawText removed from every trade",
-                f"totalValue recomputed as quantity × price: {self.total_value_recomputed}",
+                f"totalValue recomputed as quantity × price: {self.total_value_recomputed}; rounded to {TOTAL_VALUE_PLACES} places: {self.total_value_rounded_to_8_places}",
                 f"values cut or rounded to {MAX_PLACES} decimal places: {self.values_cut_to_18_places}",
-                f"notes dropped for containing a digit: transfers {self.transfer_notes_dropped}, price snapshots {self.snapshot_notes_dropped}",
+                f"notes dropped: transfers {self.transfer_notes_dropped}, price snapshots {self.snapshot_notes_dropped}",
             ]
         )
 
@@ -108,8 +110,20 @@ def _usdt_fee(trade: dict[str, Any]) -> Decimal:
     return Decimal(trade.get("fee", "0")) if trade.get("feeCurrency", "USDT") == "USDT" else Decimal(0)
 
 
+def fact_instant(occurred_at: str, zone: str | None, precision: str) -> datetime:
+    """Where the ledger orders a fact: a day-only fact at local midnight, others at their instant."""
+    if precision == "day" or "T" not in occurred_at:
+        day = datetime.strptime(occurred_at[:10], "%Y-%m-%d")
+        tz = ZoneInfo(zone) if zone else timezone.utc
+        return day.replace(tzinfo=tz).astimezone(timezone.utc)
+    moment = datetime.fromisoformat(occurred_at.replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo(zone) if zone else timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
 def _ordered_trades(trades: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return sorted(trades, key=lambda t: trade_moment_utc(t["occurredAt"], t.get("occurredTimeZone"), t["timePrecision"]))
+    return sorted(trades, key=lambda t: fact_instant(t["occurredAt"], t.get("occurredTimeZone"), t["timePrecision"]))
 
 
 def cash_flow_minimum(trades: list[dict[str, Any]]) -> Decimal:
@@ -162,8 +176,9 @@ def make_demo(
         trade["id"] = new_id
         quantity, cut_q = scaled(trade["quantity"], k)
         fee, cut_f = scaled(trade.get("fee", "0"), k)
-        total, cut_t = scaled(trade["totalValue"], k, rounding=ROUND_HALF_UP, places=TOTAL_VALUE_PLACES)
+        total, rounded_t = scaled(trade["totalValue"], k, rounding=ROUND_HALF_UP, places=TOTAL_VALUE_PLACES)
         report.values_cut_to_18_places += int(cut_q) + int(cut_f)
+        report.total_value_rounded_to_8_places += int(rounded_t)
         price = Decimal(trade["price"])
         if abs(quantity * price - total) > TOTAL_VALUE_TOLERANCE:
             total = (quantity * price).quantize(Decimal(1).scaleb(-TOTAL_VALUE_PLACES), rounding=ROUND_HALF_UP)
@@ -171,6 +186,10 @@ def make_demo(
         trade["quantity"] = decimal_str(quantity)
         trade["fee"] = decimal_str(fee)
         trade["totalValue"] = decimal_str(total)
+        if "quantitySortKey" in trade:
+            trade["quantitySortKey"] = decimal_str(quantity)
+        if "totalValueSortKey" in trade:
+            trade["totalValueSortKey"] = decimal_str(total)
         trade.pop("rawText", None)
         entry = notes.get(old_id)
         if entry and entry.get("text"):
@@ -195,7 +214,7 @@ def make_demo(
             network_fee, cut_n = scaled(transfer["networkFee"], k, rounding=ROUND_DOWN)
             transfer["networkFee"] = decimal_str(network_fee)
             report.values_cut_to_18_places += int(cut_n)
-        if isinstance(transfer.get("note"), str) and DIGIT.search(transfer["note"]):
+        if "note" in transfer:
             transfer.pop("note")
             report.transfer_notes_dropped += 1
     report.transfers = len(data["assetTransfers"])
@@ -205,7 +224,7 @@ def make_demo(
         old_id = snapshot["id"]
         snapshot["id"] = f"{id_prefix}-price-{index:04d}"
         id_map[old_id] = snapshot["id"]
-        if isinstance(snapshot.get("note"), str) and DIGIT.search(snapshot["note"]):
+        if "note" in snapshot:
             snapshot.pop("note")
             report.snapshot_notes_dropped += 1
     report.price_snapshots = len(data["priceSnapshots"])
@@ -245,7 +264,8 @@ def make_demo(
         report.cash_never_below_zero = False
         raise DemoLedgerError("cash would go below zero with this k; pick a smaller k (see --show-max-k)")
 
-    demo["exportedAt"] = now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
+    stamp_now = now.astimezone(timezone.utc)
+    demo["exportedAt"] = stamp_now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{stamp_now.microsecond // 1000:03d}Z"
     return demo, id_map, report
 
 

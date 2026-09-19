@@ -102,7 +102,7 @@ def test_cli_make_demo_writes_five_files(tmp_path):
     gold.write_text(json.dumps({"trade-sample-004": {"intent": ["buy"]}}), encoding="utf-8")
     excluded = tmp_path / "excluded.json"
     excluded.write_text(json.dumps(["trade-sample-012"]), encoding="utf-8")
-    code = main(["make-demo", str(SAMPLE), "--k", "0.13", "--notes", str(notes), "--gold", str(gold), "--exclude", str(excluded), "--out", str(out), "--no-verify"])
+    code = main(["--data-dir", str(tmp_path), "make-demo", str(SAMPLE), "--k", "0.13", "--notes", str(notes), "--gold", str(gold), "--exclude", str(excluded), "--out", str(out), "--no-verify"])
     assert code == 0
     assert (out / "demo-ledger-backup-v3.json").exists()
     id_map = json.loads((out / "id_map.json").read_text(encoding="utf-8"))

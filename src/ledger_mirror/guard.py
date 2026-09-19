@@ -32,25 +32,42 @@ def looks_like_real_export(backup_path: str | Path) -> bool:
     return fnmatch(Path(backup_path).name, REAL_EXPORT_PATTERN)
 
 
+def _inside(path: Path, root: Path) -> bool:
+    resolved = path.resolve()
+    return resolved == root or root in resolved.parents
+
+
 def check_real_data_paths(
     backup_path: str | Path,
     targets: Iterable[str | Path | None],
     root: Path | None = None,
+    side_files: Iterable[str | Path | None] = (),
 ) -> None:
-    """Raise if ``backup_path`` is a real export and any target is inside the repo."""
-    if not looks_like_real_export(backup_path):
-        return
+    """Raise if real data would be written inside the repository.
+
+    Real data is a backup named like a ledger export, or any side file
+    (notes_sources.json, gold.json, excluded_trade_ids.json) that lives
+    outside the repository — the fictional ones live in samples/ or a test's
+    temporary directory inside it.
+    """
     root = root if root is not None else repo_root()
     if root is None:
         return
     root = root.resolve()
+    reasons = []
+    if looks_like_real_export(backup_path):
+        reasons.append(f"{Path(backup_path).name} looks like a real export")
+    for side in side_files:
+        if side is not None and Path(side).exists() and not _inside(Path(side), root):
+            reasons.append(f"{Path(side).name} lives outside the repository, so it is treated as real")
+    if not reasons:
+        return
     for target in targets:
         if target is None:
             continue
-        resolved = Path(target).resolve()
-        if resolved == root or root in resolved.parents:
+        if _inside(Path(target), root):
             raise RealDataInsideRepoError(
-                f"refusing to run: {Path(backup_path).name} looks like a real export and "
-                f"{target} is inside the repository ({root}). Real data and everything derived "
-                "from it go to a private directory: pass --data-dir (and --out) outside the repo."
+                f"refusing to run: {'; '.join(reasons)}, and {target} is inside the repository ({root}). "
+                "Real data and everything derived from it go to a private directory: pass --data-dir "
+                "(and --out / --json / --charts-dir) outside the repo."
             )

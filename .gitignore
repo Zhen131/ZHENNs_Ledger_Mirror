@@ -2,7 +2,8 @@
 data/
 *.lftl
 *-backup-*.json
-!samples/*.json
+!samples/sample_backup.json
+!samples/sample_note_labels.json
 
 # Python
 .venv/

@@ -165,9 +165,9 @@ def fact_timestamp(value: Any, path: str, errors: Errors, today: date) -> str | 
 
 
 def occurred_time_zone(record: dict, timestamp: str | None, path: str, errors: Errors) -> None:
-    zone = record.get("occurredTimeZone")
-    if zone is None:
+    if "occurredTimeZone" not in record:
         return
+    zone = record["occurredTimeZone"]
     if not isinstance(zone, str):
         errors.add(f"{path}.occurredTimeZone", "must be an IANA time zone")
         return
@@ -177,6 +177,9 @@ def occurred_time_zone(record: dict, timestamp: str | None, path: str, errors: E
         errors.add(f"{path}.occurredTimeZone", "must be an IANA time zone recognized by the runtime")
         return
     if timestamp and re.search(r"(Z|[+-]\d{2}:\d{2})$", timestamp):
+        if timestamp.endswith("-00:00"):
+            errors.add(path, "offset -00:00 is not a valid stated offset")
+            return
         instant = parse_instant(timestamp)
         actual = instant.astimezone(info).utcoffset()
         stated = instant.utcoffset()
@@ -206,9 +209,10 @@ def check_asset(record: Any, index: int, errors: Errors) -> str | None:
         errors.add(f"{path}.name", "must be a non-empty string")
     if record.get("quoteCurrency") != "USDT":
         errors.add(f"{path}.quoteCurrency", "must be USDT")
-    decimals = record.get("decimals")
-    if decimals is not None and not (isinstance(decimals, int) and not isinstance(decimals, bool) and decimals >= 0):
-        errors.add(f"{path}.decimals", "must be a non-negative integer when provided")
+    if "decimals" in record:
+        decimals = record["decimals"]
+        if not (isinstance(decimals, int) and not isinstance(decimals, bool) and decimals >= 0):
+            errors.add(f"{path}.decimals", "must be a non-negative integer when provided")
     mapping = record.get("binanceMapping", "missing")
     if mapping == "missing":
         errors.add(f"{path}.binanceMapping", "must be null or an explicit Binance mapping")
@@ -248,7 +252,7 @@ def check_trade(record: Any, index: int, symbols: set[str], fee_rules: dict[str,
     quantity = canonical_decimal(record.get("quantity"), f"{path}.quantity", errors, "positive")
     price = canonical_decimal(record.get("price"), f"{path}.price", errors, "positive")
     total = canonical_decimal(record.get("totalValue"), f"{path}.totalValue", errors, "positive")
-    fee = canonical_decimal(record.get("fee", "0"), f"{path}.fee", errors, "non-negative")
+    fee = canonical_decimal(record.get("fee"), f"{path}.fee", errors, "non-negative")
     for key in ("quantitySortKey", "totalValueSortKey"):
         if key in record:
             canonical_decimal(record[key], f"{path}.{key}", errors)
@@ -272,8 +276,8 @@ def check_trade(record: Any, index: int, symbols: set[str], fee_rules: dict[str,
     for key in ("note", "rawText"):
         if key in record and not isinstance(record[key], str):
             errors.add(f"{path}.{key}", "must be a string when provided")
-    rule_id = record.get("feeRuleId")
-    if rule_id is not None:
+    if "feeRuleId" in record:
+        rule_id = record["feeRuleId"]
         rule = fee_rules.get(rule_id)
         if rule is None:
             errors.add(f"{path}.feeRuleId", f"unknown fee rule: {rule_id}")
@@ -382,8 +386,8 @@ def check_price_snapshot(record: Any, index: int, symbols: set[str], errors: Err
         errors.add(f"{path}.currency", "V5 price currency must be USDT")
     if record.get("assetSymbol") not in symbols:
         errors.add(f"{path}.assetSymbol", f"unknown asset: {record.get('assetSymbol')}")
-    provenance = record.get("binanceProvenance")
-    if provenance is not None:
+    if "binanceProvenance" in record:
+        provenance = record["binanceProvenance"]
         if not isinstance(provenance, dict):
             errors.add(f"{path}.binanceProvenance", "must be an object")
         else:
@@ -419,12 +423,12 @@ def check_fee_rule(record: Any, index: int, symbols: set[str], errors: Errors) -
     status = record.get("status")
     if status not in ("active", "inactive"):
         errors.add(f"{path}.status", "must be active or inactive")
-    deactivated = record.get("deactivatedAt")
-    if deactivated is not None and not is_technical_timestamp(deactivated):
+    has_deactivated = "deactivatedAt" in record
+    if has_deactivated and not is_technical_timestamp(record["deactivatedAt"]):
         errors.add(f"{path}.deactivatedAt", "must be a strict ISO datetime with timezone")
-    if status == "active" and deactivated is not None:
+    if status == "active" and has_deactivated:
         errors.add(f"{path}.deactivatedAt", "an active fee rule cannot have deactivatedAt")
-    if status == "inactive" and deactivated is None:
+    if status == "inactive" and not has_deactivated:
         errors.add(f"{path}.deactivatedAt", "an inactive fee rule must have deactivatedAt")
     if record.get("currency") != "USDT":
         errors.add(f"{path}.currency", "must be USDT")
@@ -441,7 +445,7 @@ def check_fee_rule(record: Any, index: int, symbols: set[str], errors: Errors) -
 def check_fee_rule_links(rules: list[dict], errors: Errors) -> None:
     by_id = {rule.get("id"): rule for rule in rules if isinstance(rule, dict)}
     for index, rule in enumerate(rules):
-        if not isinstance(rule, dict) or rule.get("replacesFeeRuleId") is None:
+        if not isinstance(rule, dict) or "replacesFeeRuleId" not in rule:
             continue
         replaced = by_id.get(rule["replacesFeeRuleId"])
         path = f"feeRules[{index}].replacesFeeRuleId"
@@ -455,7 +459,7 @@ def check_fee_rule_links(rules: list[dict], errors: Errors) -> None:
         ):
             errors.add(path, "a replacement must reference a different inactive rule with the same platform and asset")
         visited, current = set(), rule
-        while current is not None and current.get("replacesFeeRuleId") is not None:
+        while current is not None and "replacesFeeRuleId" in current:
             if current.get("id") in visited:
                 errors.add(path, "fee rule replacement links must not form a cycle")
                 break
@@ -476,7 +480,7 @@ def check_holdings_timeline(trades: list[dict], transfers: list[dict], errors: E
         delta = quantity if trade.get("type") == "buy" else -quantity
         if trade.get("feeCurrency") == trade.get("assetSymbol"):
             delta -= fee
-        events.append((str(trade.get("occurredAt", "")), order, str(trade.get("assetSymbol")), delta))
+        events.append((_sort_instant(str(trade.get("occurredAt", "")), trade.get("occurredTimeZone")), str(trade.get("occurredAt", "")), order, str(trade.get("assetSymbol")), delta))
         order += 1
     for transfer in transfers:
         try:
@@ -487,21 +491,27 @@ def check_holdings_timeline(trades: list[dict], transfers: list[dict], errors: E
         delta = quantity if category in ("gain", "external-in") else -quantity if category == "external-out" else Decimal(0)
         if "networkFee" in transfer and DECIMAL_PATTERN.match(str(transfer["networkFee"])):
             delta -= Decimal(transfer["networkFee"])
-        events.append((str(transfer.get("occurredAt", "")), order, str(transfer.get("assetSymbol")), delta))
+        events.append((_sort_instant(str(transfer.get("occurredAt", "")), transfer.get("occurredTimeZone")), str(transfer.get("occurredAt", "")), order, str(transfer.get("assetSymbol")), delta))
         order += 1
     held: dict[str, Decimal] = {}
-    for key, _, asset, delta in sorted(events, key=lambda e: (_sort_instant(e[0]), e[1])):
+    for _, key, _, asset, delta in sorted(events, key=lambda e: (e[0], e[2])):
         held[asset] = held.get(asset, Decimal(0)) + delta
         if held[asset] < 0:
             errors.add(f"holdings.{asset}", f"goes negative at {key} (per-asset replay of trades and transfers)")
             return
 
 
-def _sort_instant(value: str) -> datetime:
+def _sort_instant(value: str, zone: Any = None) -> datetime:
+    """A day-only fact sorts at local midnight (the ledger's rule); others at their instant."""
     try:
         if "T" in value:
             return parse_instant(value).astimezone(timezone.utc)
-        return datetime.fromisoformat(value).replace(tzinfo=timezone.utc)
+        day = datetime.fromisoformat(value)
+        try:
+            tz = ZoneInfo(zone) if isinstance(zone, str) else timezone.utc
+        except (ZoneInfoNotFoundError, ValueError):
+            tz = timezone.utc
+        return day.replace(tzinfo=tz).astimezone(timezone.utc)
     except ValueError:
         return datetime.min.replace(tzinfo=timezone.utc)
 

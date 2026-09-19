@@ -98,7 +98,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "strict-check":
         return run_strict_check(args)
     try:
-        check_real_data_paths(args.backup, [data_dir, getattr(args, "out", None)])
+        check_real_data_paths(
+            args.backup,
+            [data_dir, getattr(args, "out", None), getattr(args, "json", None), getattr(args, "charts_dir", None)],
+            side_files=[getattr(args, name, None) for name in ("notes", "gold", "exclude", "sheet")],
+        )
     except RealDataInsideRepoError as error:
         print(error, file=sys.stderr)
         return 2
@@ -132,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
         scored = score_trades(trades, store, markets)
         out = Path(args.out) if args.out else data_dir / "outcomes.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
-        scored.drop(columns=["raw_text", "note"]).to_csv(out, index=False)
+        scored.drop(columns=[c for c in ("raw_text", "note", "words") if c in scored]).to_csv(out, index=False)
         pd.set_option("display.width", 160)
         print(outcome_summary(scored).to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
         print(f"\nper-trade scores written to {out} (no note text inside)")
@@ -381,7 +385,12 @@ def run_make_demo(args, data_dir: Path) -> int:
         return 2
     raw = json.loads(Path(args.backup).read_text(encoding="utf-8"))
     try:
-        cash = Decimal(args.cash)
+        try:
+            cash = Decimal(args.cash)
+        except Exception:
+            raise DemoLedgerError("--cash must be a decimal number") from None
+        if not cash.is_finite() or cash <= 0:
+            raise DemoLedgerError("--cash must be greater than 0")
         if args.show_max_k:
             limit = max_k(raw, cash)
             print("largest k that keeps cash >= 0:", "unbounded" if limit is None else format(limit, "f"))

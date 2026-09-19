@@ -78,11 +78,14 @@ def make_trades(rows):
                 "price": float(r[5]),
                 "total_value": float(r[4]) * float(r[5]),
                 "fee": 0.0,
+                "fee_currency": "USDT",
                 "platform": None,
                 "has_raw_text": False,
                 "has_note": False,
                 "raw_text": None,
                 "note": None,
+                "words": None,
+                "has_words": False,
             }
             for r in rows
         ]

@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from .words import human_text
+
 BACKUP_FORMAT_VERSION = 3
 LEDGER_SCHEMA_VERSION = 5
 ENVELOPE_KEYS = (
@@ -72,6 +74,15 @@ class Trade:
     @property
     def has_note(self) -> bool:
         return bool(self.note and self.note.strip())
+
+    @property
+    def words(self) -> str | None:
+        """The trader's own words, if either column holds any (see ``words.py``)."""
+        return human_text(self)
+
+    @property
+    def has_words(self) -> bool:
+        return self.words is not None
 
 
 @dataclass(frozen=True)
@@ -188,11 +199,14 @@ def trades_frame(backup: Backup) -> pd.DataFrame:
             "price": float(trade.price),
             "total_value": float(trade.total_value),
             "fee": float(trade.fee),
+            "fee_currency": trade.fee_currency,
             "platform": trade.platform,
             "has_raw_text": trade.has_raw_text,
             "has_note": trade.has_note,
             "raw_text": trade.raw_text,
             "note": trade.note,
+            "words": trade.words,
+            "has_words": trade.has_words,
         }
         for trade in backup.trades
     ]

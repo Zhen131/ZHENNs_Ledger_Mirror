@@ -14,6 +14,7 @@ import pandas as pd
 from .backup import load_backup, trades_frame
 from .coverage import compute_coverage, coverage_report
 from .disposition import compute_disposition
+from .guard import RealDataInsideRepoError, check_real_data_paths
 from .outcomes import DEFAULT_HORIZONS, ensure_candles, outcome_summary, score_trades
 from .prices import CandleStore
 
@@ -23,7 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--data-dir", default="data", help="cache and output directory (git-ignored)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    coverage = sub.add_parser("coverage", help="how many trades carry a note; counts only")
+    coverage = sub.add_parser("coverage", help="how many trades carry the trader's own words; counts only")
     coverage.add_argument("backup")
 
     candles = sub.add_parser("candles", help="download the hourly candles every trade needs")
@@ -59,9 +60,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    data_dir = Path(args.data_dir)
+    try:
+        check_real_data_paths(args.backup, [data_dir, getattr(args, "out", None)])
+    except RealDataInsideRepoError as error:
+        print(error, file=sys.stderr)
+        return 2
     backup = load_backup(args.backup)
     trades = trades_frame(backup)
-    data_dir = Path(args.data_dir)
 
     if args.command == "coverage":
         print(coverage_report(compute_coverage(trades)))

@@ -21,44 +21,44 @@ def _scored():
 
 def _fields():
     return {
-        "a": NoteFields.model_validate({"emotion": "fomo", "market_view": "surging", "intent": "buy", "reason": "gut"}),
-        "b": NoteFields.model_validate({"emotion": "fomo", "market_view": "rising", "intent": "buy"}),
-        "d": NoteFields.model_validate({"emotion": "calm", "intent": "buy", "reason": "plan"}),
+        "a": NoteFields.model_validate({"valence": "positive", "arousal": "activated", "intent": "buy", "reason": "gut"}),
+        "b": NoteFields.model_validate({"valence": "positive", "arousal": "calm", "intent": "buy"}),
+        "d": NoteFields.model_validate({"valence": "neutral", "intent": "buy", "reason": "plan"}),
     }
 
 
 def test_mirror_table_marks_silent_trades():
     table = mirror_table(_scored(), _fields())
-    assert table.loc[table["trade_id"] == "c", "emotion"].iloc[0] == "silent"
-    assert table.loc[table["trade_id"] == "a", "emotion"].iloc[0] == "fomo"
-    assert set(table.columns) >= {"score_7d", "score_30d", "score_90d", "forced"}
+    assert table.loc[table["trade_id"] == "c", "valence"].iloc[0] == "silent"
+    assert table.loc[table["trade_id"] == "a", "valence"].iloc[0] == "positive"
+    assert set(table.columns) >= {"score_7d", "score_30d", "score_90d", "certainty", "self_control"}
 
 
 def test_group_scores_and_silence():
     table = mirror_table(_scored(), _fields())
-    fomo = group_scores(table, "emotion", 30, min_count=2)
-    assert list(fomo["emotion"]) == ["fomo"]  # calm has n=1 and is filtered out
-    assert fomo["trades"].iloc[0] == 2 and fomo["hit_rate"].iloc[0] == 0.5
+    positive = group_scores(table, "valence", 30, min_count=2)
+    assert list(positive["valence"]) == ["positive"]  # neutral has n=1 and is filtered out
+    assert positive["trades"].iloc[0] == 2 and positive["hit_rate"].iloc[0] == 0.5
     silence = silence_statistics(table, 30)
     assert set(silence["spoke"]) == {"with note", "silent"}
 
 
 def test_find_similar_relaxes_until_something_matches():
     table = mirror_table(_scored(), _fields())
-    now = NoteFields.model_validate({"emotion": "fomo", "market_view": "surging"})
+    now = NoteFields.model_validate({"valence": "positive", "arousal": "activated"})
     hits, on = find_similar(now, table)
-    assert list(hits["trade_id"]) == ["a"] and on == ["emotion", "market_view"]
-    now = NoteFields.model_validate({"emotion": "fomo", "market_view": "crashing"})
+    assert list(hits["trade_id"]) == ["a"] and on == ["valence", "arousal"]
+    now = NoteFields.model_validate({"valence": "positive", "intent": "sell"})
     hits, on = find_similar(now, table)
-    assert set(hits["trade_id"]) == {"a", "b"} and on == ["emotion"]
-    nothing = NoteFields.model_validate({"emotion": "bored"})
+    assert set(hits["trade_id"]) == {"a", "b"} and on == ["valence"]
+    nothing = NoteFields.model_validate({"valence": "negative"})
     hits, on = find_similar(nothing, table)
     assert hits.empty and on == []
 
 
 def test_facts_are_counts_only_and_template_has_no_advice():
     table = mirror_table(_scored(), _fields())
-    now = NoteFields.model_validate({"emotion": "fomo"})
+    now = NoteFields.model_validate({"valence": "positive"})
     facts = build_facts(now, table)
     sheet = facts.sheet()
     assert "Similar past moments: 2" in sheet and "30 days later: 2 due" in sheet

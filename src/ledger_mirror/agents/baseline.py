@@ -2,20 +2,23 @@
 
 Same task, same allowed values, but no system instruction, no examples, no
 evidence, no checker and no second chance. Whatever comes back is the answer.
+The two keyword fields are filled afterwards by the same code as for the
+multi-agent pipeline, so the comparison is only about the six model fields.
 """
 
 from __future__ import annotations
 
 import json
 
-from ..schema import NoteFields, vocabulary
+from ..keywords import apply_keywords
+from ..schema import ModelOutput, NoteFields, vocabulary
 from .client import LocalModel
 
 PROMPT = """Here is a note a trader wrote at the moment of a trade:
 
 "{note}"
 
-Turn it into a JSON object with exactly one value per field, chosen from these allowed values (use "unstated" when the note does not say; "forced" is true or false; "assets_mentioned" is a list of coin symbols; "summary_en" is one English sentence):
+Turn it into a JSON object with exactly one value per field, chosen from these allowed values (use "unstated" when the note does not say; "assets_mentioned" is a list of coin symbols; "summary_en" is one English sentence):
 {vocabulary}
 
 Return only the JSON object, one string value per field."""
@@ -31,7 +34,7 @@ class Baseline:
     def run(self, note: str) -> NoteFields:
         user = PROMPT.format(note=note, vocabulary=json.dumps(vocabulary(), indent=1))
         raw = self.model.chat_json(self.name, "", user, None, self.temperature)
-        cleaned = {k: v for k, v in raw.items() if k in NoteFields.model_fields and k != "evidence"}
+        cleaned = {k: v for k, v in raw.items() if k in ModelOutput.model_fields and k != "evidence"}
         for name, allowed in vocabulary().items():
             value = cleaned.get(name)
             if isinstance(value, list):  # the model sometimes echoes the option list; take its first real pick
@@ -40,9 +43,7 @@ class Baseline:
             if isinstance(value, str):
                 value = value.strip().lower()
             cleaned[name] = value if value in allowed else "unstated"
-        if not isinstance(cleaned.get("forced"), bool):
-            cleaned["forced"] = False
         if not isinstance(cleaned.get("assets_mentioned"), list):
             cleaned["assets_mentioned"] = []
         cleaned["summary_en"] = str(cleaned.get("summary_en", ""))
-        return NoteFields.model_validate(cleaned)
+        return apply_keywords(NoteFields.from_model(ModelOutput.model_validate(cleaned)), note)

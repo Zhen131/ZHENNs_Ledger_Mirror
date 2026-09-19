@@ -10,7 +10,7 @@ import pandas as pd
 
 from .schema import NoteFields
 
-MATCH_FIELDS = ("emotion", "market_view", "intent", "reason", "expectation")
+MATCH_FIELDS = ("valence", "arousal", "intent", "reason", "expectation")
 
 
 @dataclass
@@ -51,7 +51,7 @@ def find_similar(now: NoteFields, table: pd.DataFrame, min_matches: int = 1) -> 
 def _combinations(items: list[str], size: int):
     from itertools import combinations
 
-    # prefer keeping earlier (more telling) fields: emotion, then market_view, ...
+    # prefer keeping earlier (more telling) fields: valence, then arousal, ...
     return combinations(items, size)
 
 

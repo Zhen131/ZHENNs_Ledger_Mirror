@@ -1,10 +1,11 @@
-"""Extractor ⇄ checker loop, one note at a time."""
+"""Extractor ⇄ checker loop, one note at a time; the keyword fields are filled by code at the end."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..schema import NoteFields
+from ..keywords import apply_keywords
+from ..schema import KEYWORD_FIELDS, NoteFields
 from .checker import Checker, CheckResult, quote_in_note, unsupported_fields
 from .client import LocalModel
 from .extractor import Extractor
@@ -52,6 +53,7 @@ class ExtractionPipeline:
             run.history.append(check)
             if check.accepted:
                 run.accepted = True
+                run.fields = apply_keywords(run.fields, note)
                 return run
             if round_number == self.max_rounds:
                 break
@@ -64,11 +66,12 @@ class ExtractionPipeline:
                 if name not in run.dropped:
                     run.dropped.append(name)
         run.repaired = list(dict.fromkeys(run.repaired))
+        run.fields = apply_keywords(run.fields, note)
         return run
 
 
 def _drop_orphan_evidence(fields: NoteFields) -> NoteFields:
-    stated = set(fields.stated_fields())
+    stated = set(fields.stated_fields()) | set(KEYWORD_FIELDS)
     data = fields.model_dump()
     data["evidence"] = [e for e in data["evidence"] if e["field"] in stated]
     return NoteFields.model_validate(data)

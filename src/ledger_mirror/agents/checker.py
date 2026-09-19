@@ -67,8 +67,8 @@ def exact_check(note: str, fields: NoteFields) -> list[str]:
         elif not quote_in_note(note, quote):
             problems.append(f"{name}: evidence {quote!r} does not appear in the note")
     for item in fields.evidence:
-        if item.field.value not in stated:
-            problems.append(f"{item.field.value}: evidence given but value is unstated")
+        if item.field not in stated:
+            problems.append(f"{item.field}: evidence given but value is unstated")
     for symbol in fields.assets_mentioned:
         if symbol.lower() not in note.lower():
             problems.append(f"assets_mentioned: {symbol!r} is not named in the note")
@@ -90,17 +90,17 @@ class Checker:
             return CheckResult(verdict="revise", problems=list(exact), exact_problems=exact)
         problems: list[str] = []
         for name in fields.stated_fields():
-            value = fields.forced if name == "forced" else getattr(fields, name).value
+            value = fields.value_of(name)
             quote = fields.evidence_for(name) or ""
             user = (
                 f'Note: "{note}"\n'
-                f'Field: {name}\nChosen value: {str(value).lower()}\nMeaning of that value: {definition(name, value)}\n'
+                f'Field: {name}\nChosen value: {value}\nMeaning of that value: {definition(name, value)}\n'
                 f'Quoted evidence: "{quote}"\n'
             )
             raw = self.model.chat_json(self.name, FIELD_SYSTEM, user, FIELD_SCHEMA, self.temperature)
             if not bool(raw.get("supported", False)):
                 problems.append(
                     f"{name}: {raw.get('reason', 'evidence does not justify the value')} "
-                    f"(the value '{str(value).lower()}' means: {definition(name, value)})"
+                    f"(the value '{value}' means: {definition(name, value)})"
                 )
         return CheckResult(verdict="accept" if not problems else "revise", problems=problems)

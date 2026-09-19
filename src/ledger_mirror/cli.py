@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command in ("mirror", "look"):
-        from .mirror import chart_by_emotion, chart_timeline, group_scores, load_fields, mirror_table, silence_statistics
+        from .mirror import chart_by_valence, chart_timeline, group_scores, load_fields, mirror_table, silence_statistics
 
         fields_path = Path(args.fields) if args.fields else data_dir / "notes_fields.jsonl"
         fields_by_id = load_fields(fields_path)
@@ -158,15 +158,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "mirror":
             charts_dir = Path(args.charts_dir) if args.charts_dir else data_dir / "charts"
             charts_dir.mkdir(parents=True, exist_ok=True)
-            print("Mean 30-day score by emotion (stated emotions only, n >= 2):")
-            print(group_scores(table[table["emotion"] != "silent"], "emotion").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
+            print("Mean 30-day score by valence (noted trades only, n >= 2):")
+            print(group_scores(table[table["valence"] != "silent"], "valence").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
             print("\nBy reason:")
             print(group_scores(table[table["reason"] != "silent"], "reason").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
             print("\nSilent vs with note (30 days):")
             print(silence_statistics(table).to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
             print("\nDisposition effect:")
             print(compute_disposition(trades, store, markets).report())
-            a = chart_by_emotion(table, charts_dir / "by_emotion_30d.png")
+            a = chart_by_valence(table, charts_dir / "by_valence_30d.png")
             b = chart_timeline(table, charts_dir / "timeline_30d.png")
             table.to_csv(data_dir / "mirror_table.csv", index=False)
             print(f"\ncharts: {a}, {b}; table: {data_dir / 'mirror_table.csv'}")
@@ -197,7 +197,8 @@ def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
     from .agents.baseline import Baseline
     from .agents.client import DEFAULT_MODEL, LocalModel
     from .agents.pipeline import ExtractionPipeline
-    from .evaluate import load_gold, score, stated_count
+    from .evaluate import filled_counts, load_gold, score, score_keywords, stated_count
+    from .schema import KEYWORD_FIELDS, STATED_FIELDS
 
     noted = trades[trades["has_raw_text"]]
     if args.limit:
@@ -245,19 +246,37 @@ def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
           f"calls: {len(model.calls)}  per note: {elapsed / len(noted):.1f}s")
     if baseline:
         print(f"Baseline model time: {baseline.model.total_seconds():.0f}s  calls: {len(baseline.model.calls)}")
+    def print_filled(label: str, by_id: dict) -> None:
+        counts = filled_counts(by_id, STATED_FIELDS)
+        print(f"{label} fields filled / unstated over {len(by_id)} notes: " + ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in counts.items()))
+        keyword = filled_counts(by_id, KEYWORD_FIELDS)
+        print(f"{label} keyword fields (not compared): " + ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in keyword.items()))
+
+    print()
+    print_filled("Multi-agent", fields_by_id)
+    if baseline:
+        print_filled("Baseline", baseline_by_id)
     if args.gold:
         gold = load_gold(args.gold)
-        print("\nMulti-agent:")
+        print("\nMulti-agent (six model fields):")
         result = score(fields_by_id, gold)
         print(result.report())
         for miss in result.misses:
             print(f"    miss {miss[0]} {miss[1]}: got {miss[2]!r}, expected one of {miss[3]}")
+        keyword = score_keywords(fields_by_id, gold)
+        if keyword.checked:
+            print("Keyword fields (certainty, self_control; same code for both runs):")
+            print(keyword.report())
         if baseline:
-            print("\nBaseline:")
+            print("\nBaseline (six model fields):")
             base_result = score(baseline_by_id, gold)
             print(base_result.report())
             for miss in base_result.misses:
                 print(f"    miss {miss[0]} {miss[1]}: got {miss[2]!r}, expected one of {miss[3]}")
+            print(
+                f"\nSummary: accuracy multi-agent {result.accuracy:.1%} vs baseline {base_result.accuracy:.1%}; "
+                f"wrong fields {result.wrong} vs {base_result.wrong}; seconds per note {elapsed / len(noted):.1f}"
+            )
     print(f"\nrecords written to {out}")
     return 0
 

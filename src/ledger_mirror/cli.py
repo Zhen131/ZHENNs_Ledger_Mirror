@@ -64,6 +64,21 @@ def build_parser() -> argparse.ArgumentParser:
     look.add_argument("--fields", default=None)
     look.add_argument("--model", default=None)
 
+    demo = sub.add_parser("make-demo", help="the demo ledger: every quantity × k, one opening deposit, the trader's own words")
+    demo.add_argument("backup", help="the real export (read only)")
+    demo.add_argument("--k", default=None, help="the masking constant: a decimal string with at most 6 decimal places; never written anywhere")
+    demo.add_argument("--cash", default="10000", help="the single opening deposit in USDT (default 10000)")
+    demo.add_argument("--notes", default=None, help="notes_sources.json from `ingest-recall`")
+    demo.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
+    demo.add_argument("--gold", default=None, help="gold.json from `ingest-recall`")
+    demo.add_argument("--out", required=True, help="directory for the demo ledger and its four side files")
+    demo.add_argument("--name", default="demo-ledger-backup-v3.json", help="file name of the demo ledger (must contain -backup-)")
+    demo.add_argument("--show-max-k", action="store_true", help="print the largest k that keeps cash >= 0 (terminal only)")
+    demo.add_argument("--no-verify", action="store_true", help="skip the checkup equality run (it needs candles)")
+
+    strict = sub.add_parser("strict-check", help="re-run the ledger's own import rules on a backup file")
+    strict.add_argument("backup")
+
     recall = sub.add_parser("ingest-recall", help="read the recall sheet: notes_sources.json, excluded_trade_ids.json, gold.json")
     recall.add_argument("sheet", help="the Markdown recall sheet")
     recall.add_argument("--backup", required=True, help="the export the sheet refers to")
@@ -74,6 +89,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     data_dir = Path(args.data_dir)
+    if args.command == "strict-check":
+        return run_strict_check(args)
     try:
         check_real_data_paths(args.backup, [data_dir, getattr(args, "out", None)])
     except RealDataInsideRepoError as error:
@@ -81,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "ingest-recall":
         return run_ingest_recall(args)
+    if args.command == "make-demo":
+        return run_make_demo(args, data_dir)
     backup = load_backup(args.backup)
     trades = trades_frame(backup)
     trades = mark_non_decisions(trades, backup.asset_transfers, load_excluded_ids(getattr(args, "exclude", None)))
@@ -258,4 +277,84 @@ def run_ingest_recall(args) -> int:
     paths = result.write(args.out)
     print(result.summary())
     print("written: " + ", ".join(str(p) for p in paths.values()))
+    return 0
+
+
+def run_strict_check(args) -> int:
+    from .strict_check import strict_check, strict_check_report
+
+    raw = json.loads(Path(args.backup).read_text(encoding="utf-8"))
+    problems = strict_check(raw)
+    print(strict_check_report(problems))
+    return 1 if problems else 0
+
+
+def run_make_demo(args, data_dir: Path) -> int:
+    from datetime import datetime, timezone
+    from decimal import Decimal
+
+    from .backup import parse_backup
+    from .demo_ledger import DemoLedgerError, load_json, make_demo, max_k, parse_k, remap_ids, write_json
+    from .recall import load_notes_sources
+    from .strict_check import strict_check, strict_check_report
+
+    if "-backup-" not in args.name:
+        print("--name must contain -backup- so the file is caught by .gitignore", file=sys.stderr)
+        return 2
+    raw = json.loads(Path(args.backup).read_text(encoding="utf-8"))
+    try:
+        cash = Decimal(args.cash)
+        if args.show_max_k:
+            limit = max_k(raw, cash)
+            print("largest k that keeps cash >= 0:", "unbounded" if limit is None else format(limit, "f"))
+            if args.k is None:
+                return 0
+        if args.k is None:
+            print("--k is required to generate a demo ledger", file=sys.stderr)
+            return 2
+        k = parse_k(args.k)
+        notes = load_notes_sources(args.notes)
+        excluded = load_json(args.exclude, [])
+        gold = load_json(args.gold, {})
+        now = datetime.now(timezone.utc)
+        demo, id_map, report = make_demo(raw, k, cash, notes, now=now)
+    except DemoLedgerError as error:
+        print(f"make-demo: {error}", file=sys.stderr)
+        return 1
+    out = Path(args.out)
+    demo_path = write_json(demo, out / args.name)
+    write_json(id_map, out / "id_map.json")
+    notes_demo, excluded_demo, gold_demo = remap_ids(id_map, notes, excluded, gold)
+    write_json(notes_demo, out / "notes_sources_demo.json")
+    write_json(excluded_demo, out / "excluded_trade_ids_demo.json")
+    write_json(gold_demo, out / "gold_demo.json")
+    print(report.summary())
+    print(f"written: {demo_path} (+ id_map.json, notes_sources_demo.json, excluded_trade_ids_demo.json, gold_demo.json)")
+
+    problems = strict_check(demo)
+    print(strict_check_report(problems))
+    if problems:
+        return 1
+    demo_backup = parse_backup(demo)
+    print(f"parse_backup reads it back: {len(demo_backup.trades)} trades")
+    if args.no_verify:
+        return 0
+
+    from .checkup import compare_checkups, compute_checkup
+
+    store = CandleStore(data_dir)
+    original = parse_backup(raw)
+    original_trades = mark_non_decisions(trades_frame(original), original.asset_transfers, {str(i) for i in excluded})
+    demo_trades = mark_non_decisions(trades_frame(demo_backup), demo_backup.asset_transfers, set(excluded_demo))
+    markets = ensure_candles(original, original_trades, store)
+    left = compute_checkup(score_trades(original_trades, store, markets, now=now), store, markets, now=now)
+    right = compute_checkup(score_trades(demo_trades, store, markets, now=now), store, markets, now=now)
+    worst, bad = compare_checkups(left, right, rel_tol=1e-6)
+    print(f"checkup on the original vs the demo: max relative difference {worst:.2e} over every number of the six indicators")
+    if bad:
+        print("outside tolerance:")
+        for line in bad[:20]:
+            print("  " + line)
+        return 1
+    print("all six indicators agree (relative error <= 1e-6)")
     return 0

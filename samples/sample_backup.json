@@ -142,9 +142,9 @@
         "timePrecision": "second",
         "type": "sell",
         "assetSymbol": "SOL",
-        "quantity": "4.86",
+        "quantity": "2.4",
         "price": "144.587",
-        "totalValue": "702.69282",
+        "totalValue": "347.0088",
         "currency": "USDT",
         "fee": "0.70269282",
         "feeCurrency": "USDT",
@@ -160,9 +160,9 @@
         "timePrecision": "second",
         "type": "sell",
         "assetSymbol": "ETH",
-        "quantity": "0.225",
+        "quantity": "0.2",
         "price": "2149.3163",
-        "totalValue": "483.5961675",
+        "totalValue": "429.86326",
         "currency": "USDT",
         "fee": "0.48359617",
         "feeCurrency": "USDT",
@@ -548,7 +548,7 @@
       },
       {
         "id": "trade-sample-028",
-        "occurredAt": "2025-10-27T23:20:00+02:00",
+        "occurredAt": "2025-10-27T23:20:00+01:00",
         "occurredTimeZone": "Europe/Budapest",
         "timePrecision": "second",
         "type": "buy",
@@ -561,8 +561,8 @@
         "feeCurrency": "USDT",
         "platform": "Sample Exchange",
         "rawText": "又涨了，怕错过，追一点。",
-        "createdAt": "2025-10-27T23:20:00+02:00",
-        "updatedAt": "2025-10-27T23:20:00+02:00"
+        "createdAt": "2025-10-27T23:20:00+01:00",
+        "updatedAt": "2025-10-27T23:20:00+01:00"
       },
       {
         "id": "trade-sample-029",

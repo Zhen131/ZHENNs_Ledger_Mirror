@@ -26,6 +26,7 @@ class Coverage:
     by_month: pd.DataFrame  # columns: month, trades, with_words, with_raw_text, with_note
     by_type: pd.DataFrame  # columns: type, trades, with_words
     words_lengths: pd.Series  # character counts of the trader's own words
+    non_decisions: pd.DataFrame | None = None  # columns: reason, trades (from decisions.py)
 
     @property
     def words_share(self) -> float:
@@ -61,6 +62,11 @@ def compute_coverage(trades: pd.DataFrame) -> Coverage:
         .reset_index()
     )
     lengths = frame.loc[frame["has_words"], "words"].map(lambda w: len(str(w).strip()))
+    non_decisions = None
+    if "non_decision" in frame:
+        from .decisions import non_decision_summary
+
+        non_decisions = non_decision_summary(frame)
     return Coverage(
         trades=int(len(frame)),
         with_words=int(frame["has_words"].sum()),
@@ -70,6 +76,7 @@ def compute_coverage(trades: pd.DataFrame) -> Coverage:
         by_month=by_month,
         by_type=by_type,
         words_lengths=lengths.astype(int),
+        non_decisions=non_decisions,
     )
 
 
@@ -97,4 +104,8 @@ def coverage_report(coverage: Coverage) -> str:
     lines.append("")
     lines.append("By type:")
     lines.append(coverage.by_type.to_string(index=False))
+    if coverage.non_decisions is not None:
+        lines.append("")
+        lines.append("Non-decision trades (kept for holdings, never used as samples):")
+        lines.append(coverage.non_decisions.to_string(index=False))
     return "\n".join(lines)

@@ -13,6 +13,7 @@ import pandas as pd
 
 from .backup import load_backup, trades_frame
 from .coverage import compute_coverage, coverage_report
+from .decisions import load_excluded_ids, mark_non_decisions
 from .disposition import compute_disposition
 from .guard import RealDataInsideRepoError, check_real_data_paths
 from .outcomes import DEFAULT_HORIZONS, ensure_candles, outcome_summary, score_trades
@@ -26,6 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     coverage = sub.add_parser("coverage", help="how many trades carry the trader's own words; counts only")
     coverage.add_argument("backup")
+    coverage.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
 
     candles = sub.add_parser("candles", help="download the hourly candles every trade needs")
     candles.add_argument("backup")
@@ -68,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     backup = load_backup(args.backup)
     trades = trades_frame(backup)
+    trades = mark_non_decisions(trades, backup.asset_transfers, load_excluded_ids(getattr(args, "exclude", None)))
 
     if args.command == "coverage":
         print(coverage_report(compute_coverage(trades)))

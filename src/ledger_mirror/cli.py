@@ -57,6 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
     look.add_argument("thought")
     look.add_argument("--fields", default=None)
     look.add_argument("--model", default=None)
+
+    recall = sub.add_parser("ingest-recall", help="read the recall sheet: notes_sources.json, excluded_trade_ids.json, gold.json")
+    recall.add_argument("sheet", help="the Markdown recall sheet")
+    recall.add_argument("--backup", required=True, help="the export the sheet refers to")
+    recall.add_argument("--out", required=True, help="directory for the three output files (private when the sheet is real)")
     return parser
 
 
@@ -68,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
     except RealDataInsideRepoError as error:
         print(error, file=sys.stderr)
         return 2
+    if args.command == "ingest-recall":
+        return run_ingest_recall(args)
     backup = load_backup(args.backup)
     trades = trades_frame(backup)
     trades = mark_non_decisions(trades, backup.asset_transfers, load_excluded_ids(getattr(args, "exclude", None)))
@@ -215,4 +222,22 @@ def run_extract(args, trades: pd.DataFrame, data_dir: Path) -> int:
             for miss in base_result.misses:
                 print(f"    miss {miss[0]} {miss[1]}: got {miss[2]!r}, expected one of {miss[3]}")
     print(f"\nrecords written to {out}")
+    return 0
+
+
+def run_ingest_recall(args) -> int:
+    from .recall import RecallSheetError, ingest_recall
+
+    backup = load_backup(args.backup)
+    at_the_time = {trade.id: trade.words for trade in backup.trades if trade.has_words}
+    known_ids = {trade.id for trade in backup.trades}
+    text = Path(args.sheet).read_text(encoding="utf-8")
+    try:
+        result = ingest_recall(text, at_the_time, known_ids)
+    except RecallSheetError as error:
+        print(f"recall sheet: {error}", file=sys.stderr)
+        return 2
+    paths = result.write(args.out)
+    print(result.summary())
+    print("written: " + ", ".join(str(p) for p in paths.values()))
     return 0

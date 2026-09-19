@@ -58,12 +58,16 @@ def build_parser() -> argparse.ArgumentParser:
     mirror.add_argument("backup")
     mirror.add_argument("--fields", default=None, help="notes_fields.jsonl from `extract` (default: <data-dir>/notes_fields.jsonl)")
     mirror.add_argument("--charts-dir", default=None, help="where to write the PNG charts (default: <data-dir>/charts)")
+    mirror.add_argument("--notes", default=None, help="notes_sources.json: sentence sources for the table (default: ledger words = at_the_time)")
+    mirror.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
 
     look = sub.add_parser("look", help="layer 3: a thought now, similar moments then, what happened next")
     look.add_argument("backup")
     look.add_argument("thought")
     look.add_argument("--fields", default=None)
     look.add_argument("--model", default=None)
+    look.add_argument("--notes", default=None, help="notes_sources.json: sentence sources for the table")
+    look.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
 
     demo = sub.add_parser("make-demo", help="the demo ledger: every quantity × k, one opening deposit, the trader's own words")
     demo.add_argument("backup", help="the real export (read only)")
@@ -148,26 +152,39 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command in ("mirror", "look"):
-        from .mirror import chart_by_valence, chart_timeline, group_scores, load_fields, mirror_table, silence_statistics
+        from .mirror import chart_quadrants, chart_timeline, group_scores, load_fields, mirror_table, quadrant_groups, silence_statistics, spoken
+        from .recall import load_notes_sources
 
         fields_path = Path(args.fields) if args.fields else data_dir / "notes_fields.jsonl"
-        fields_by_id = load_fields(fields_path)
+        fields_by_id = load_fields(fields_path) if fields_path.exists() else {}
+        if not fields_by_id:
+            print(f"note: no extracted fields at {fields_path}; run `extract` first for the fields to appear")
+        notes = load_notes_sources(args.notes)
         scored = score_trades(trades, store, markets)
-        table = mirror_table(scored, fields_by_id)
+        table = mirror_table(scored, fields_by_id, notes)
         pd.set_option("display.width", 200)
 
         if args.command == "mirror":
             charts_dir = Path(args.charts_dir) if args.charts_dir else data_dir / "charts"
             charts_dir.mkdir(parents=True, exist_ok=True)
-            print("Mean 30-day score by valence (noted trades only, n >= 2):")
-            print(group_scores(table[table["valence"] != "silent"], "valence").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
+            noted = spoken(table)
+            print(f"Decision trades in the table: {len(table)}; with words: {len(noted)} "
+                  + "(" + ", ".join(f"{k} {v}" for k, v in table["source"].value_counts().sort_index().items()) + ")")
+            print("\nMean 30-day score by valence (trades with words, n >= 2):")
+            print(group_scores(noted, "valence").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
             print("\nBy reason:")
-            print(group_scores(table[table["reason"] != "silent"], "reason").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
-            print("\nSilent vs with note (30 days):")
+            print(group_scores(noted, "reason").to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
+            print("\nValence × arousal quadrants (30 days; fewer than 3 = hollow):")
+            groups, excluded = quadrant_groups(table)
+            for group in groups:
+                mean = "—" if group["mean_score"] is None else f"{group['mean_score']:+.3f}"
+                print(f"  {group['valence']:<8} × {group['arousal']:<9} n={group['n']:<3} mean {mean}{'  (hollow)' if group['hollow'] else ''}")
+            print(f"  not in any quadrant (neutral or unstated): {excluded}")
+            print("\nSilent vs with words (30 days):")
             print(silence_statistics(table).to_string(index=False, float_format=lambda v: f"{v:+.3f}"))
             print("\nDisposition effect:")
             print(compute_disposition(trades, store, markets).report())
-            a = chart_by_valence(table, charts_dir / "by_valence_30d.png")
+            a = chart_quadrants(table, charts_dir / "quadrants_30d.png")
             b = chart_timeline(table, charts_dir / "timeline_30d.png")
             table.to_csv(data_dir / "mirror_table.csv", index=False)
             print(f"\ncharts: {a}, {b}; table: {data_dir / 'mirror_table.csv'}")

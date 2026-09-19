@@ -38,6 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     disposition = sub.add_parser("disposition", help="disposition effect (Odean 1998)")
     disposition.add_argument("backup")
+    disposition.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
+
+    checkup = sub.add_parser("checkup", help="layer 2: six behavioural indicators from trades and candles only")
+    checkup.add_argument("backup")
+    checkup.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
+    checkup.add_argument("--json", default=None, help="also write the indicators as JSON to this path (ratios and counts only)")
 
     extract = sub.add_parser("extract", help="break every note into fields with the local model")
     extract.add_argument("backup")
@@ -107,6 +113,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "disposition":
         print(compute_disposition(trades, store, markets).report())
+        return 0
+
+    if args.command == "checkup":
+        from .checkup import checkup_report, compute_checkup
+
+        indicators = compute_checkup(score_trades(trades, store, markets), store, markets)
+        print(checkup_report(indicators))
+        if args.json:
+            out = Path(args.json)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps({k: v.as_dict() for k, v in indicators.items()}, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"\nindicators written to {out}")
         return 0
 
     if args.command in ("mirror", "look"):

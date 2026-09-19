@@ -212,6 +212,17 @@ class CandleStore:
             return None
         return float(hit.iloc[0])
 
+    def close_before(self, provider: Provider, symbol: str, moment: datetime) -> float | None:
+        """Close of the last hourly candle that opened at or before ``moment``."""
+        frame = self.load(provider, symbol)
+        if frame.empty:
+            return None
+        target = to_ms(moment)
+        earlier = frame.loc[frame["open_time_ms"] <= target, ["open_time_ms", "close"]]
+        if earlier.empty:
+            return None
+        return float(earlier.loc[earlier["open_time_ms"].idxmax(), "close"])
+
     def latest_open(self, provider: Provider, symbol: str) -> datetime | None:
         frame = self.load(provider, symbol)
         if frame.empty:

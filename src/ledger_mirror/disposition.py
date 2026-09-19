@@ -11,7 +11,8 @@ start of that day. A position sold that day is *realized*; every other one is
 
 Average cost excludes fees, matching the rest of this program. Positions
 opened and closed on the same day are counted as realized against the cost of
-that day's purchases.
+that day's purchases. Trades marked ``non_decision`` (see ``decisions.py``)
+still move the positions but never make a sale day or count as realized.
 
 Reference: Odean, T. (1998). Are Investors Reluctant to Realize Their Losses?
 Journal of Finance, 53(5), 1775–1798.
@@ -82,10 +83,13 @@ def compute_disposition(
 
     frame = trades.sort_values("moment_utc", kind="stable").copy()
     frame["day"] = frame["moment_utc"].map(lambda m: m.date())
+    if "non_decision" not in frame:
+        frame["non_decision"] = False
     positions: dict[str, tuple[float, float]] = {}  # asset -> (quantity, average cost)
 
     for day, day_trades in frame.groupby("day", sort=True):
-        sells = day_trades[day_trades["type"] == "sell"]
+        # Only decision sells make a sale day and count as realized; every trade moves positions.
+        sells = day_trades[(day_trades["type"] == "sell") & ~day_trades["non_decision"].astype(bool)]
         if not sells.empty:
             result.sale_days += 1
             eval_moment: datetime = sells["moment_utc"].iloc[0]

@@ -9,7 +9,7 @@ Everything runs on this machine. Language models run through [Ollama](https://ol
 | Layer | Name | What it produces | Needs a language model? |
 | --- | --- | --- | --- |
 | 1 | Mirror | Per trade: note → structured fields, the trade, the N-day outcome | Yes, for the note only |
-| 2 | Check-up | Whole-ledger numbers: disposition effect, silence statistics | No |
+| 2 | Check-up | Six behavioural indicators from the trade table and hourly candles: disposition effect, monthly turnover, chasing, adding after a loss, rank effect, repurchase | No |
 | 3 | Look before you leap | Type a thought now → find similar past moments → show what happened → a summary that states facts only | Yes |
 
 The program never outputs "buy" or "sell". Every summary ends with a note that it is not investment advice.
@@ -41,17 +41,21 @@ pytest
 
 ## Commands
 
-All commands take a backup file and write only under `data/`.
+All commands take a backup file and write only under `--data-dir` (default `data/`), a command's `--out`, and stdout. `--offline` uses the candle cache as it is and never fetches.
 
 ```bash
-ledger-mirror coverage samples/sample_backup.json     # how many trades carry a note (counts only)
-ledger-mirror candles  samples/sample_backup.json     # download and cache hourly candles
-ledger-mirror outcomes samples/sample_backup.json     # score every trade at 1/7/30/60/90/120 days
-ledger-mirror disposition samples/sample_backup.json  # disposition effect, Odean (1998)
+ledger-mirror coverage     samples/sample_backup.json   # how many trades carry the trader's own words; non-decision counts
+ledger-mirror candles      samples/sample_backup.json   # download and cache hourly candles
+ledger-mirror outcomes     samples/sample_backup.json   # score every trade at 1/7/30/60/90/120 days
+ledger-mirror disposition  samples/sample_backup.json   # disposition effect, Odean (1998)
+ledger-mirror checkup      samples/sample_backup.json   # layer 2: the six indicators, ratios and counts only
+ledger-mirror strict-check samples/sample_backup.json   # re-run the ledger's own import rules on a backup
+ledger-mirror ingest-recall <sheet.md> --backup <export.json> --out <dir>   # recall sheet → notes_sources / excluded ids / gold
+ledger-mirror make-demo <export.json> --k <k> --cash 10000 --notes … --exclude … --gold … --out <dir>   # the masked demo ledger
 
-# the ones below need Ollama running (`ollama serve`) and a pulled model
+# the ones below need Ollama running and a pulled model
 ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline
-ledger-mirror mirror  samples/sample_backup.json     # layer 1 + 2: tables, silence, disposition, two charts
+ledger-mirror mirror  samples/sample_backup.json     # layer 1: the table with a source column, grouped scores, two charts
 ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"
 ```
 

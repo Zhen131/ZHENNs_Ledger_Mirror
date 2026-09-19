@@ -4,9 +4,34 @@
 
 | Layer | Input | Arithmetic | Model |
 | --- | --- | --- | --- |
-| 1 Mirror | every trade with a note | fixed-horizon score at 1/7/30/60/90/120 days | extractor + checker turn the note into fields |
-| 2 Check-up | the whole trade table | disposition effect (Odean 1998); silent vs noted trades | none |
-| 3 Look before you leap | a thought typed now | match past trades on the stated fields; count what happened next | extractor + checker on the thought; summarizer on the fact sheet |
+| 1 Mirror | every decision trade with the trader's own words (from the ledger or the recall sheet, each with a source) | fixed-horizon score at 1/7/30/60/90/120 days; valence × arousal quadrants | extractor + checker turn the words into six fields; two more come from keyword lists |
+| 2 Check-up | the whole trade table and hourly candles | six indicators: disposition effect (Odean 1998), monthly turnover (Barber & Odean 2000), chasing (Barber & Odean 2008), adding after a loss (Coval & Shumway 2005), rank effect (Hartzmark 2015), repurchase (Strahilevitz, Odean & Barber 2011) | none |
+| 3 Look before you leap | a thought typed now | match past trades on the stated fields; count what happened next; under three matches, dates only | extractor + checker on the thought; summarizer on the fact sheet |
+
+Trades that were not decisions — an exchange-task round trip (buy and sell
+of the same asset within 15 minutes), the sale of a coin that only ever
+arrived as an airdrop, interest or gift, a sale with no cost basis, or a
+trade the trader excluded on the recall sheet — still move holdings and
+cash but are never samples: not in n, not in a numerator or denominator,
+not in the mirror table, not a match.
+
+## The fields (v2)
+
+| field | values | read by |
+| --- | --- | --- |
+| valence | negative / neutral / positive / unstated | model |
+| arousal | calm / activated / unstated | model |
+| expectation | up / down / unsure / unstated | model |
+| intent | buy / add / sell / reduce / hold / wait / unstated | model |
+| reason | plan / news / technical / social / gut / cash_need / unstated | model |
+| horizon | intraday / days / weeks / months / years / unstated | model |
+| certainty | strong / weak / unstated | keyword lists (Loughran & McDonald 2011 modal words, Chinese and English) |
+| self_control | restrained / gave_in / unstated | keyword lists (忍住 / 忍不住 / 没忍住 / 还是买了 …) |
+
+The two keyword fields never enter the model's schema, the checker, or the
+multi-agent-vs-baseline comparison; the matched keyword is written as their
+evidence. Helpers: `assets_mentioned` (text match) and `summary_en` (one
+English sentence for subtitles, never used in a computation).
 
 ## Why two agents and a loop
 
@@ -22,12 +47,31 @@ pipeline therefore separates proposing from auditing:
 3. **Checker** (temperature 0): one yes/no question per stated field — does
    this quote, read plainly, justify this value under its definition?
 4. Rejected fields go back to the extractor with the checker's reasons, for
-   up to three rounds. A field still rejected after the last round becomes
+   up to two rounds. A field still rejected after the last round becomes
    `unstated`. The program prefers to say nothing over saying something wrong.
+5. **Keyword layer** (code): `certainty` and `self_control` are filled from
+   keyword lists after the loop, for the pipeline and the baseline alike.
 
 The **baseline** the course asks for is one prompt to the same model with the
 same allowed values and no system instruction, no examples, no evidence, no
-checker. Both are scored against the intended labels of the fictional sample.
+checker. Both are scored the same way: accuracy on the answer key, the
+number of *wrong* fields (a stated value outside the allowed list — worse
+than saying nothing), and seconds per sentence. The 39 fictional sample
+notes are a regression test; the real answer key is the trader's own recall
+sheet (`ingest-recall`), whose sentences are evaluated whether or not the
+trade was a decision.
+
+## The demo ledger
+
+`make-demo` multiplies every quantity, fee and total value (and transfer
+quantity) of the real export by one constant k, replaces the cash history
+with a single opening deposit, swaps the ids, removes every machine-written
+text and writes the trader's own sentences into `note`. Because all six
+indicators are ratios of scaled quantities or use prices only, they come
+out identical on the original and on the demo — `make-demo` computes both
+and refuses to finish if any number differs by more than one part in a
+million. `strict-check` re-implements the ledger's import validation so the
+file is known to import before anyone tries. k is never written anywhere.
 
 ## Parameters
 
@@ -56,4 +100,14 @@ checker. Both are scored against the intended labels of the fictional sample.
 - **Score** at N days: `(close at t+N − execution price) / execution price`,
   times +1 for a buy and −1 for a sell. Fees are not deducted.
 - **Disposition effect**: `PGR − PLR` per Odean (1998), counted on every day
-  with a sale over all positions held at the start of that day.
+  with a decision sale over all positions held at the start of that day.
+- **Monthly turnover**: two definitions are computed and both reported —
+  the month's buy + sell value over the month-end holdings value, and
+  (Barber & Odean 2000) the same volume halved over the month-start value.
+- **Chasing**: a buy's 24-hour move ranked within the asset's own 24-hour
+  moves over the whole candle cache; "chased" = top 10%, baseline 10%.
+- **Repurchase**: within 90 days after a sale, in two definitions — after
+  any sale, and after a liquidation (under 1% of the position left).
+- **Small samples**: fewer than 10 sale days (A1), 30 buys (A3), 5 per side
+  (A4), 10 sells (A5, A6) are flagged; under 3 similar moments the fact sheet
+  gives dates only.

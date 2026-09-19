@@ -19,7 +19,7 @@
 ## 现状（2026-09-19）
 
 - 01 批「数据地基」完成：读导出、数原话覆盖率、拉 K 线、算成绩、处置效应。
-- 02 批「三层最小版」执行中，合同在日志仓库 `01一些进度/日志/week17_260915/02B_…`。
+- 02 批「三层最小版」在分支 `w17-02-three-layers` 上完成，等产品负责人验收：人话识别、非决策过滤、回忆清单解析、六个指标、演示账本生成器与严格校验器、格子 v2（6 格模型读 + 2 格关键词）、评测、镜子与找相似收尾、离线开关。合同在日志仓库 `01一些进度/日志/week17_260915/02B_…`，执行报告 `02C_…`。
 - 用途：德布勒森大学 DEIK.AI Challenge 2026 Demo 赛，以及 *Introduction to NLP* 课程项目。
 
 ## 数据边界（最重要的一节）
@@ -27,8 +27,9 @@
 - **真实导出永远不进这个仓库**，也不放进仓库目录。它在电脑的私人目录里，跑命令时用 `--data-dir` 指过去。
 - `data/` 在 `.gitignore` 里，只放公开 K 线缓存和虚构样例算出来的东西。
 - `samples/` 里是一份**虚构**的备份（51 笔、4 个币、39 句中英原话），形状和真导出完全一致。所有测试和开发只用它。
-- 演示用的账本是「真实交易 × 一个只有本人知道的常数 + 本人自己补写的话」，打码不造假。
+- 演示用的账本是「真实交易 × 一个只有本人知道的常数 k + 本人自己补写的话」，打码不造假：六个指标在原件和演示账本上算出来完全一样，`make-demo` 每次都核对这一点。k 不写进任何文件。
 - 本项目**不改账本的代码**，只读它导出的文件。
+- 一道保险：输入文件名形如 `*-backup-*.json`（账本导出的命名）而 `--data-dir` 或 `--out` 落在仓库目录内时，程序拒绝运行。
 
 ## 安装
 
@@ -45,24 +46,39 @@ pytest
 
 ## 命令
 
-所有命令只读一份备份文件，只写 `--data-dir`（默认 `data/`）和标准输出。
+所有命令只读一份备份文件，只写 `--data-dir`（默认 `data/`）、各命令的 `--out` 和标准输出。全局参数：`--data-dir <目录>`、`--offline`（K 线缓存有就用、不补拉，缺的时段按未到期处理并在输出里说明）。
 
 ```bash
-ledger-mirror coverage    samples/sample_backup.json   # 多少笔有原话（只出笔数和比例）
+ledger-mirror coverage    samples/sample_backup.json   # 多少笔有人话（只出笔数和比例）+ 非决策交易各原因计数
 ledger-mirror candles     samples/sample_backup.json   # 下载并缓存小时 K 线
 ledger-mirror outcomes    samples/sample_backup.json   # 每笔 1/7/30/60/90/120 天成绩
 ledger-mirror disposition samples/sample_backup.json   # 处置效应（Odean 1998）
+ledger-mirror checkup     samples/sample_backup.json   # 体检：六个指标（A2、A6 两个口径都算），只出比例和笔数；--json 另存
+ledger-mirror strict-check samples/sample_backup.json  # 按账本自己的导入规则复检一份备份文件
+
+# 回忆清单 → 三份文件（来源旁注、排除名单、考卷）；清单改了就重跑，会覆盖
+ledger-mirror ingest-recall <清单.md> --backup <导出.json> --out <目录>
+
+# 演示账本：数量、手续费、金额同乘 k，现金换成一笔期初存入；生成后自动严格校验、读回、核对六个指标原件 vs 演示
+ledger-mirror make-demo <导出.json> --k <k> --cash 10000 --notes <notes_sources.json> --exclude <excluded_trade_ids.json> --gold <gold.json> --out <目录> [--show-max-k]
 
 # 下面三个要 Ollama 在跑
-ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline
-ledger-mirror mirror  samples/sample_backup.json       # 镜子表、分组成绩、沉默统计、两张图
-ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"
+ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline   # 拆格子 + 对考卷打分（39 句虚构样例是回归测试）
+ledger-mirror extract <导出.json> --notes <notes_sources.json> --gold <gold.json> --baseline          # 真实评测：--notes 里每一句都评
+ledger-mirror mirror  samples/sample_backup.json [--notes …] [--exclude …]   # 镜子表（8 格 + 来源列）、分组成绩、四格图、时间散点图
+ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"   # 找相似（不足 3 笔只列日期）→ 事实单 → 一段话
 ```
 
-真实数据示例（文件在私人目录，输出也写去私人目录）：
+各命令都接受 `--exclude <excluded_trade_ids.json>`（`coverage`、`disposition`、`checkup`、`mirror`、`look`）：这些交易和程序自己认出的非决策交易（做任务的一买一卖、空投币的卖出）照样参与持仓和现金，但不当样本。
+
+真实数据示例（文件在私人目录，输出也写去私人目录；k 只在命令行传，不写进任何文件）：
 
 ```bash
-ledger-mirror --data-dir ~/Downloads/ledger-mirror-private coverage ~/Downloads/<真实导出>.json
+P=~/Downloads/ledger-mirror-private
+ledger-mirror --data-dir $P coverage ~/Downloads/<真实导出>.json --exclude $P/excluded_trade_ids.json
+ledger-mirror --data-dir $P ingest-recall $P/<清单>.md --backup ~/Downloads/<真实导出>.json --out $P
+ledger-mirror --data-dir $P --offline checkup ~/Downloads/<真实导出>.json --exclude $P/excluded_trade_ids.json
+ledger-mirror --data-dir $P make-demo ~/Downloads/<真实导出>.json --k <k> --cash 10000 --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
 ```
 
 ## 仓库结构
@@ -70,21 +86,40 @@ ledger-mirror --data-dir ~/Downloads/ledger-mirror-private coverage ~/Downloads/
 ```
 src/ledger_mirror/
   backup.py       读备份 JSON
-  coverage.py     原话覆盖率
-  prices.py       K 线下载与缓存（Binance 为主，OKX 回退）
+  words.py        哪些 note/rawText 是人写的（模板句、JSON 一律不算）
+  coverage.py     人话覆盖率
+  decisions.py    非决策交易（做任务往返、空投币卖出、无成本卖出、清单排除）：参与持仓、不当样本
+  recall.py       回忆清单 → notes_sources.json / excluded_trade_ids.json / gold.json
+  prices.py       K 线下载与缓存（Binance 为主，OKX 回退；--offline 只读缓存）
   outcomes.py     N 天后成绩
+  holdings.py     持仓与均价回放（所有交易都算）
   disposition.py  处置效应
-  schema.py       格子的定义与词表
+  checkup.py      六个指标 A1～A6
+  demo_ledger.py  演示账本生成器（× k、期初存入、换 id、写入原话）
+  strict_check.py 按账本校验器复刻的严格校验
+  guard.py        真实导出不许指向仓库内目录
+  schema.py       格子 v2 的定义与词表
+  keywords.py     关键词读的两格：certainty、self_control
   agents/         抽取员、核对员、总结员、baseline、Ollama 封装、来回循环
-  mirror.py       镜子表、分组、图
-  look.py         找相似与事实单
+  evaluate.py     对考卷打分（准确率、说错数）
+  mirror.py       镜子表、来源列、四格图、时间散点图
+  look.py         找相似与事实单（不足 3 笔只列日期）
   cli.py          命令行入口
-samples/          虚构样例与标准答案
+samples/          虚构样例与标准答案（v2 格子）
 tests/            离线测试（不联网、不用模型）
 docs/design.md    设计说明
 ```
 
 ## 定义
 
+- **人话**：`note` 或 `rawText` 里不是模板句（含「完全成交现货」「按该委托的账单余额变动合并」「按委托合并」「Structured ledger entry」「替代原手工录入」）、也不是 JSON 的文字；两栏都是人话时取 `note`。
+- **非决策交易**：同一资产买入后 15 分钟内卖出且卖出量 ≤ 买入量 × 1.1（两笔都算）；卖出前没买过、但有空投/利息/赠送划转的资产；卖出前既没买过也没划转的；回忆清单里标「排除」的。持仓、均价、现金照算，只是不进任何指标、镜子表、找相似的样本。
 - **成绩**：N 天后那一小时 K 线收盘价相对成交价的涨跌幅，买入涨为正、卖出跌为正，不扣手续费。
-- **处置效应**：PGR − PLR，按 Odean (1998) 的数法。
+- **六个指标**（只用交易表和小时 K 线，不读原话；每个都带 n 和出处）：
+  - A1 处置效应 PGR − PLR（Odean 1998）；卖出日 < 10 标样本小。
+  - A2 月换手率，两个口径：当月（买＋卖金额）÷ 月末持仓市值（02A）；当月（买＋卖）÷ 2 ÷ 月初持仓市值（Barber & Odean 2000）。
+  - A3 追高：每笔买入的 24 小时涨幅在该币自身全期分布里的百分位，落在前 10% 的占比 vs 基准 10%，并比较这些买入与其余买入的 30 天平均成绩（Barber & Odean 2008）。
+  - A4 亏了之后加码：卖出后 7 天内的第一笔买入金额 ÷ 当时持仓市值，亏后 vs 赚后各给平均，任一侧 < 5 笔不显示（Coval & Shumway 2005）。
+  - A5 排名效应：卖出时持仓 ≥ 3 个资产，被卖的是不是收益最高或最低的；占比 vs 基准 2 ÷ 持仓数（Hartzmark 2015）。
+  - A6 回购效应：卖出后 90 天内买回同一资产的比例，赚着卖 vs 亏着卖；两个口径：任意卖出、清仓卖出（Strahilevitz, Odean & Barber 2011）。
+- **演示账本**：交易全部保留，`quantity`、`fee`、`totalValue`、划转数量同乘 k；价格、时间、币名不动；现金换成最早一笔前一天的一笔存入；`rawText` 全删、`note` 只保留本人写的话。

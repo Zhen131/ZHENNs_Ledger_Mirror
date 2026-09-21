@@ -89,6 +89,16 @@ def build_parser() -> argparse.ArgumentParser:
     recall.add_argument("sheet", help="the Markdown recall sheet")
     recall.add_argument("--backup", required=True, help="the export the sheet refers to")
     recall.add_argument("--out", required=True, help="directory for the three output files (private when the sheet is real)")
+
+    ui = sub.add_parser("ui", help="the demo pages in a browser: check-up, mirror, look before you leap (needs the [ui] extra)")
+    ui.add_argument("backup", nargs="?", default=None, help="a backup file; or give --demo-dir and let the names be inferred")
+    ui.add_argument("--demo-dir", default=None, help="a directory written by make-demo: its *-backup-*.json, notes_sources_demo.json, excluded_trade_ids_demo.json and notes_fields.jsonl are used")
+    ui.add_argument("--notes", default=None, help="notes_sources.json (overrides the inferred one)")
+    ui.add_argument("--exclude", default=None, help="excluded_trade_ids.json (overrides the inferred one)")
+    ui.add_argument("--fields", default=None, help="notes_fields.jsonl from `extract` (overrides the inferred one; default otherwise: <data-dir>/notes_fields.jsonl)")
+    ui.add_argument("--model", default=None, help="Ollama model for page 3 (default qwen2.5:7b)")
+    ui.add_argument("--port", type=int, default=8501)
+    ui.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
     return parser
 
 
@@ -97,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     data_dir = Path(args.data_dir)
     if args.command == "strict-check":
         return run_strict_check(args)
+    if args.command == "ui":
+        return run_ui(args, data_dir)
     try:
         check_real_data_paths(
             args.backup,
@@ -449,3 +461,105 @@ def run_make_demo(args, data_dir: Path) -> int:
         return 1
     print("all six indicators agree (relative error <= 1e-6)")
     return 0
+
+
+# ---------------------------------------------------------------- ui
+
+class UiPathError(ValueError):
+    """A file the demo pages need is missing or ambiguous."""
+
+
+DEMO_SIDE_FILES = {"notes": "notes_sources_demo.json", "exclude": "excluded_trade_ids_demo.json", "fields": "notes_fields.jsonl"}
+
+
+def resolve_ui_paths(args, data_dir: Path) -> dict[str, Path | None]:
+    """The backup and side files the pages read. With --demo-dir the standard names
+    are inferred and must all exist; explicit arguments override the inference."""
+    backup = Path(args.backup) if args.backup else None
+    chosen = {name: (Path(getattr(args, name)) if getattr(args, name) else None) for name in DEMO_SIDE_FILES}
+    if args.demo_dir:
+        demo = Path(args.demo_dir)
+        if not demo.is_dir():
+            raise UiPathError(f"--demo-dir {demo} is not a directory")
+        if backup is None:
+            found = sorted(demo.glob("*-backup-*.json"))
+            if len(found) != 1:
+                raise UiPathError(f"--demo-dir {demo} must hold exactly one *-backup-*.json, found {len(found)}")
+            backup = found[0]
+        for name, file_name in DEMO_SIDE_FILES.items():
+            if chosen[name] is None:
+                chosen[name] = demo / file_name
+    if backup is None:
+        raise UiPathError("give a backup file or --demo-dir")
+    if not backup.is_file():
+        raise UiPathError(f"backup not found: {backup}")
+    if chosen["fields"] is None and (data_dir / "notes_fields.jsonl").is_file():
+        chosen["fields"] = data_dir / "notes_fields.jsonl"
+    for name, path in chosen.items():
+        if path is not None and not path.is_file():
+            raise UiPathError(f"--{name}: file not found: {path}")
+    return {"backup": backup, **chosen}
+
+
+def build_ui_command(paths: dict[str, Path | None], data_dir: Path, port: int, offline: bool, model: str | None) -> list[str]:
+    """The `streamlit run` command line: theme flags first, the app's own arguments after `--`."""
+    from .ui.theme import STREAMLIT_THEME
+
+    app = Path(__file__).resolve().parent / "ui" / "app.py"
+    command = [sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(port)]
+    for key, value in STREAMLIT_THEME.items():
+        command += [f"--{key}", value]
+    command += ["--", "--backup", str(paths["backup"]), "--data-dir", str(data_dir)]
+    for name in ("notes", "exclude", "fields"):
+        if paths.get(name) is not None:
+            command += [f"--{name}", str(paths[name])]
+    if model:
+        command += ["--model", model]
+    if offline:
+        command.append("--offline")
+    return command
+
+
+def _open_browser_when_ready(url: str, health: str, timeout: float = 30.0) -> None:
+    import urllib.request
+    import webbrowser
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(health, timeout=1) as response:
+                if response.status == 200:
+                    webbrowser.open(url)
+                    return
+        except Exception:
+            pass
+        time.sleep(0.5)
+
+
+def run_ui(args, data_dir: Path) -> int:
+    import importlib.util
+    import subprocess
+    import threading
+
+    if importlib.util.find_spec("streamlit") is None:
+        print("ui: streamlit is not installed; run  pip install -e \".[dev,ui]\"", file=sys.stderr)
+        return 2
+    try:
+        paths = resolve_ui_paths(args, data_dir)
+    except UiPathError as error:
+        print(f"ui: {error}", file=sys.stderr)
+        return 2
+    try:
+        check_real_data_paths(paths["backup"], [data_dir], side_files=[paths["notes"], paths["exclude"], paths["fields"]])
+    except RealDataInsideRepoError as error:
+        print(error, file=sys.stderr)
+        return 2
+    command = build_ui_command(paths, data_dir, args.port, args.offline, args.model)
+    url = f"http://localhost:{args.port}"
+    print(f"ui: opening {url} (Ctrl-C stops it); nothing is written", flush=True)
+    if not args.no_browser:
+        threading.Thread(target=_open_browser_when_ready, args=(url, f"{url}/_stcore/health"), daemon=True).start()
+    try:
+        return subprocess.call(command)
+    except KeyboardInterrupt:
+        return 0

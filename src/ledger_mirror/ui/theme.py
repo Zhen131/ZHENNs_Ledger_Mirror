@@ -38,6 +38,7 @@ STREAMLIT_THEME = {
     "theme.sidebar.backgroundColor": SHELL,
     "browser.gatherUsageStats": "false",
     "server.headless": "true",
+    "server.address": "localhost",
 }
 
 CSS = f"""
@@ -48,24 +49,26 @@ header[data-testid="stHeader"], #MainMenu, footer, [data-testid="stToolbar"], [d
 
 /* ---- canvas, font, sidebar ---- */
 html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
-.stApp, .stApp *:not([class*="material"]):not(code):not(pre):not(.lm-mono):not(.lm-mono *) {{ font-family: {FONT_STACK}; }}
-[data-testid="stMainBlockContainer"], .block-container {{ padding: 28px 40px 64px 40px; max-width: 1480px; }}
+.stApp, .stApp *:not([data-testid="stIconMaterial"]):not(code):not(pre):not(.lm-mono):not(.lm-mono *) {{ font-family: {FONT_STACK}; }}
+[data-testid="stMainBlockContainer"], .block-container {{ padding: 28px 34px 64px 34px; max-width: 1560px; }}
 [data-testid="stSidebar"] {{ background: {SHELL}; border-right: 1px solid {BORDER}; }}
 [data-testid="stSidebar"] [data-testid="stSidebarContent"] {{ background: {SHELL}; }}
 [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ padding: 30px 20px 24px 20px; }}
-[data-testid="stSidebar"][aria-expanded="true"] {{ width: 268px !important; min-width: 268px !important; }}
+[data-testid="stSidebar"][aria-expanded="true"] {{ width: 296px !important; min-width: 296px !important; }}
 
 /* ---- sidebar: eyebrow, title, the three entries ---- */
 .lm-side-eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: {ACCENT_STRONG}; margin: 0 0 6px 8px; }}
-.lm-side-title {{ font-size: 20px; font-weight: 700; color: {INK}; margin: 0 0 26px 8px; }}
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{
+.lm-side-title {{ font-size: 19px; font-weight: 700; color: {INK}; margin: 0 0 26px 8px; white-space: nowrap; }}
+[class*="st-key-nav_"] {{ gap: 0; }}
+[class*="st-key-nav_"] [data-testid="stPageLink-NavLink"] {{
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border-radius: 14px;
-  color: {MUTED}; font-size: 15px; font-weight: 600; text-decoration: none; background: transparent; margin: 2px 0;
+  color: {MUTED}; font-size: 15px; font-weight: 600; text-decoration: none; background: transparent; margin: 0;
 }}
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] * {{ color: {MUTED}; font-weight: 600; }}
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover {{ background: {CANVAS}; }}
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"],
-[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"] * {{ background: {ACCENT_SOFT}; color: {ACCENT_STRONG}; }}
+[class*="st-key-nav_"] [data-testid="stPageLink-NavLink"] *, [class*="st-key-nav_"] [data-testid="stPageLink-NavLink"] p {{ color: {MUTED}; font-weight: 600; font-size: 14.5px; overflow: visible; text-overflow: clip; }}
+[class*="st-key-nav_"] [data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] {{ font-size: 20px; }}
+[class*="st-key-nav_"] [data-testid="stPageLink-NavLink"]:hover {{ background: {CANVAS}; }}
+[class*="_active"] [data-testid="stPageLink-NavLink"] {{ background: {ACCENT_SOFT}; }}
+[class*="_active"] [data-testid="stPageLink-NavLink"] *, [class*="_active"] [data-testid="stPageLink-NavLink"] p {{ color: {ACCENT_STRONG}; }}
 .lm-side-foot {{ font-size: 12px; color: {MUTED}; margin: 28px 8px 0 8px; line-height: 1.5; }}
 
 /* ---- page head ---- */
@@ -79,7 +82,7 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-card, [class*="st-key-card_"] {{
   background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 20px; padding: 20px 24px; box-shadow: {SHADOW_SOFT};
 }}
-[class*="st-key-card_"] {{ padding: 22px 26px 24px 26px; }}
+[class*="st-key-card_"] {{ padding: 22px 24px 24px 24px; }}
 .lm-card-title {{ font-size: 18px; font-weight: 700; color: {INK}; margin: 0; }}
 .lm-card-sub {{ font-size: 13px; color: {MUTED}; margin: 4px 0 0 0; line-height: 1.5; }}
 .lm-card-foot {{ font-size: 12px; color: {MUTED}; margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }}
@@ -118,13 +121,13 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-mono {{ font-family: {MONO_STACK}; font-size: 13px; line-height: 1.6; color: {MUTED}; white-space: pre-wrap; margin: 0; }}
 
 /* ---- tables ---- */
-.lm-table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
-.lm-table th {{ text-align: left; font-size: 12px; font-weight: 600; color: {MUTED}; padding: 8px 10px; border-bottom: 1px solid {BORDER}; white-space: nowrap; }}
-.lm-table td {{ padding: 12px 10px; border-bottom: 1px solid {BORDER}; vertical-align: top; color: {INK}; }}
+.lm-table {{ width: 100%; border-collapse: collapse; font-size: 13.5px; }}
+.lm-table th {{ text-align: left; font-size: 12px; font-weight: 600; color: {MUTED}; padding: 8px 6px; border-bottom: 1px solid {BORDER}; white-space: nowrap; }}
+.lm-table td {{ padding: 11px 6px; border-bottom: 1px solid {BORDER}; vertical-align: top; color: {INK}; }}
 .lm-table tr:last-child td {{ border-bottom: none; }}
 .lm-table td.lm-num, .lm-table th.lm-num {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
-.lm-table td.lm-words {{ min-width: 260px; line-height: 1.55; }}
-.lm-table td.lm-field {{ color: {MUTED}; white-space: nowrap; }}
+.lm-table td.lm-words {{ min-width: 200px; line-height: 1.55; }}
+.lm-table td.lm-field {{ color: {MUTED}; white-space: nowrap; font-size: 13px; }}
 .lm-table td.lm-date {{ white-space: nowrap; font-variant-numeric: tabular-nums; }}
 
 /* ---- Streamlit widgets inside cards ---- */
@@ -132,6 +135,6 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 [class*="st-key-card_"] [data-testid="stTextArea"] label {{ display: none; }}
 [class*="st-key-card_"] .stButton button[kind="primary"] {{ background: {ACCENT}; border: none; border-radius: 12px; color: #ffffff; font-weight: 700; padding: 8px 22px; }}
 [class*="st-key-card_"] .stButton button[kind="primary"]:hover {{ background: {ACCENT_STRONG}; }}
-.lm-hint {{ font-size: 12px; color: {MUTED}; margin-top: 10px; }}
+.lm-hint {{ font-size: 12px; color: {MUTED}; margin: 0; }}
 [data-testid="stAlert"] {{ border-radius: 14px; }}
 """

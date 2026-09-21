@@ -207,3 +207,62 @@ def test_theme_css_keeps_the_ledger_palette_and_the_card_class():
     used = {m.lower() for m in re.findall(r"#[0-9a-fA-F]{6}\b", theme.CSS)}
     assert used <= palette  # no invented colour
     assert theme.STREAMLIT_THEME["theme.primaryColor"] == "#df8f32" and theme.STREAMLIT_THEME["browser.gatherUsageStats"] == "false"
+
+
+def test_components_render_every_row_and_no_amount(demo):
+    from ledger_mirror.ui import components
+
+    rows = mirror_rows(demo.table, demo.notes)
+    html = components.mirror_table_html(rows)
+    assert html.count("<tr>") == len(rows) + 1  # one header row
+    assert "lm-pill-buy" in html and "lm-pill-sell" in html and "at the time" in html
+    assert not any(word in html.lower() for word in ("quantity", "total_value", "amount", "usdt"))
+    eight = components.mirror_table_html(mirror_rows(demo.table, demo.notes, all_fields=True), all_fields=True)
+    assert eight.count("<th>") == html.count("<th>") + 4
+    grid = components.indicator_grid(checkup_cards(demo.indicators))
+    assert grid.count("lm-eyebrow") == 6 and "lm-dot-" in grid
+    assert "Nothing leaves this machine" in components.page_head("Mirror")
+    assert components.facts_html(["<b>not html</b>"]).count("&lt;b&gt;") == 1  # ledger text is escaped
+    assert "<script" not in html + grid
+
+
+def test_ui_paths_come_from_the_demo_dir_and_missing_files_are_named(tmp_path):
+    from ledger_mirror.cli import UiPathError, build_parser, build_ui_command, resolve_ui_paths
+
+    demo = tmp_path / "demo"
+    demo.mkdir()
+    for name in ("x-backup-v3.json", "notes_sources_demo.json", "excluded_trade_ids_demo.json", "notes_fields.jsonl"):
+        (demo / name).write_text("{}", encoding="utf-8")
+    parse = build_parser().parse_args
+    paths = resolve_ui_paths(parse(["ui", "--demo-dir", str(demo)]), tmp_path)
+    assert paths["backup"] == demo / "x-backup-v3.json" and paths["fields"] == demo / "notes_fields.jsonl"
+    assert paths["notes"] == demo / "notes_sources_demo.json" and paths["exclude"] == demo / "excluded_trade_ids_demo.json"
+    other = tmp_path / "other.jsonl"
+    other.write_text("", encoding="utf-8")
+    assert resolve_ui_paths(parse(["ui", "--demo-dir", str(demo), "--fields", str(other)]), tmp_path)["fields"] == other
+    (demo / "notes_fields.jsonl").unlink()
+    with pytest.raises(UiPathError, match="notes_fields.jsonl"):
+        resolve_ui_paths(parse(["ui", "--demo-dir", str(demo)]), tmp_path)
+    (demo / "y-backup-v3.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(UiPathError, match="exactly one"):
+        resolve_ui_paths(parse(["ui", "--demo-dir", str(demo), "--fields", str(other)]), tmp_path)
+    with pytest.raises(UiPathError, match="give a backup file"):
+        resolve_ui_paths(parse(["ui"]), tmp_path)
+    plain = resolve_ui_paths(parse(["ui", str(SAMPLE)]), tmp_path)  # no fields file anywhere: the pages run without fields
+    assert plain["backup"] == SAMPLE and plain["fields"] is None and plain["notes"] is None
+    command = build_ui_command(paths, tmp_path, 8765, True, None)
+    assert "streamlit" in command and "run" in command and command[command.index("--server.port") + 1] == "8765"
+    assert command[command.index("--browser.gatherUsageStats") + 1] == "false"
+    assert command[command.index("--server.address") + 1] == "localhost"
+    assert command[-1] == "--offline" and command.index("--") < command.index("--backup")
+
+
+def test_ui_refuses_to_point_real_side_files_at_the_repository(tmp_path, capsys):
+    from ledger_mirror.cli import main
+
+    demo = tmp_path / "demo"
+    demo.mkdir()
+    for name in ("real-backup-v3.json", "notes_sources_demo.json", "excluded_trade_ids_demo.json", "notes_fields.jsonl"):
+        (demo / name).write_text("{}", encoding="utf-8")
+    assert main(["ui", "--demo-dir", str(demo)]) == 2  # default --data-dir data/ lies inside the repository
+    assert "refusing to run" in capsys.readouterr().err

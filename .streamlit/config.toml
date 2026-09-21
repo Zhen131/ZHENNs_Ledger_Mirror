@@ -14,6 +14,8 @@ backgroundColor = "#fffdf8"
 
 [server]
 headless = true
+# Listen on this machine only.
+address = "localhost"
 
 [browser]
 # Nothing leaves this machine: no usage statistics either.

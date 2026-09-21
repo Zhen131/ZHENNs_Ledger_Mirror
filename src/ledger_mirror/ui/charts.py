@@ -1,0 +1,60 @@
+"""The two Altair charts, in the ledger's colours. Imported by the pages only."""
+
+from __future__ import annotations
+
+import altair as alt
+import pandas as pd
+
+from .theme import ACCENT, BORDER, BORDER_STRONG, MUTED, SURFACE
+
+AXIS = dict(labelColor=MUTED, titleColor=MUTED, gridColor=BORDER, gridOpacity=0.6, domainColor=BORDER, tickColor=BORDER, labelFontSize=11, titleFontSize=11)
+
+
+def _finish(chart: alt.Chart, height: int) -> alt.Chart:
+    return (
+        chart.properties(height=height, background=SURFACE, padding={"left": 12, "right": 16, "top": 8, "bottom": 4})
+        .configure_view(strokeWidth=0)
+        .configure_axis(**AXIS)
+    )
+
+
+def turnover_line(months: list[dict]) -> alt.Chart:
+    """A2 month by month (Barber & Odean definition), an orange line."""
+    frame = pd.DataFrame(months) if months else pd.DataFrame(columns=["month", "turnover_barber_odean", "turnover_month_end", "unfinished"])
+    frame = frame.dropna(subset=["turnover_barber_odean"]).copy()
+    frame["when"] = pd.to_datetime(frame["month"] + "-01")
+    base = alt.Chart(frame).encode(
+        x=alt.X("when:T", axis=alt.Axis(format="%Y-%m", title=None, grid=False, labelAngle=0, tickCount={"interval": "month", "step": 3}, labelOverlap="greedy")),
+        y=alt.Y("turnover_barber_odean:Q", axis=alt.Axis(title="turnover per month", format=".2f")),
+    )
+    line = base.mark_line(color=ACCENT, strokeWidth=2, interpolate="monotone")
+    points = base.mark_point(color=ACCENT, filled=True, size=36).encode(
+        tooltip=[alt.Tooltip("month:N", title="month"), alt.Tooltip("turnover_barber_odean:Q", title="Barber & Odean", format=".3f"),
+                 alt.Tooltip("turnover_month_end:Q", title="month-end", format=".3f")]
+    )
+    return _finish(line + points, 230)
+
+
+def quadrant_bars(frame: pd.DataFrame) -> alt.Chart:
+    """Page 2's chart: mean 30-day score per valence × arousal quadrant; fewer than three trades drawn hollow."""
+    data = frame.copy()
+    data["pct"] = (data["mean_score"] * 100).fillna(0.0)
+    data["count"] = data["n"].map(lambda n: f"n = {n}")
+    order = list(data["label"])
+    bars = (
+        alt.Chart(data)
+        .mark_bar(cornerRadiusEnd=6, strokeWidth=1.5, size=26)
+        .encode(
+            y=alt.Y("label:N", sort=order, axis=alt.Axis(title=None, labelLimit=260, labelPadding=8)),
+            x=alt.X("pct:Q", axis=alt.Axis(title="mean 30-day score (%)", format="+.0f", tickCount=6)),
+            fill=alt.condition(alt.datum.hollow, alt.value("transparent"), alt.value(ACCENT)),
+            stroke=alt.value(ACCENT),
+            tooltip=[alt.Tooltip("label:N", title="quadrant"), alt.Tooltip("n:Q", title="trades"), alt.Tooltip("pct:Q", title="mean 30-day score (%)", format="+.1f")],
+        )
+    )
+    # the count sits just past the end of its bar: to the right of a positive bar, to the left of a negative one
+    text = alt.Chart(data).encode(y=alt.Y("label:N", sort=order), x=alt.X("pct:Q"), text="count:N")
+    counts_right = text.transform_filter(alt.datum.pct >= 0).mark_text(align="left", dx=8, color=MUTED, fontSize=12)
+    counts_left = text.transform_filter(alt.datum.pct < 0).mark_text(align="right", dx=-8, color=MUTED, fontSize=12)
+    zero = alt.Chart(pd.DataFrame({"x": [0.0]})).mark_rule(color=BORDER_STRONG, strokeWidth=1).encode(x="x:Q")
+    return _finish(bars + counts_right + counts_left + zero, 220)

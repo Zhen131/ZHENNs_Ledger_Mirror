@@ -19,6 +19,9 @@ dependencies = [
 dev = [
     "pytest>=8",
 ]
+ui = [
+    "streamlit>=1.39",
+]
 
 [project.scripts]
 ledger-mirror = "ledger_mirror.cli:main"

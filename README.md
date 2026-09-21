@@ -85,7 +85,7 @@ ledger-mirror --data-dir $P extract $P/demo/<demo>-backup-v3.json --notes $P/dem
 ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo
 ```
 
-The demo ledger passes the ledger's own import validation (`strict-check` re-implements it), so it can be opened in the ledger app like any backup.
+The demo ledger passes the ledger's own import validation (`strict-check` re-implements it), so it is meant to be importable into the ledger app like any backup (the owner's final check is to import it once).
 
 ## Demo pages
 
@@ -97,7 +97,7 @@ The demo ledger passes the ledger's own import validation (`strict-check` re-imp
 | **Mirror** | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7 / 30 / 90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
 | **Look before you leap** | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer | Yes — if Ollama is not running, this page says so and the other two work as usual |
 
-`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--port` (default 8501) and `--no-browser` are the only other options.
+`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--model` picks the Ollama model for page 3; `--port` (default 8501) and `--no-browser` are the only other options.
 
 ![Mirror page](docs/img/ui_mirror.png)
 
@@ -138,7 +138,7 @@ Two more fields, certainty and self-control, are read by keyword lists, not by t
 
 Pre-alpha, built in September 2026 for the DEIK.AI Challenge 2026 demo round at the University of Debrecen, and reused for the *Introduction to NLP* course project.
 
-- The owner's own history has 463 trades over 22 months but only three sentences written at the time; the sentence layer starts the day you start writing. Twenty recalled sentences fill the gap for the demo, each tagged as recalled.
+- The owner's own history has 463 trades over 22 months but only three sentences written at the time; the sentence layer starts the day you start writing. Seventeen recalled sentences, each tagged as recalled, fill the gap for the demo alongside the three written at the time.
 - Similar-moment matching is by field equality, not by meaning; fewer than three matches give dates only, never an average.
 - Excess return over the market is not computed; scores are raw price moves.
 - The model reads Chinese and English sentences; the interface is English.

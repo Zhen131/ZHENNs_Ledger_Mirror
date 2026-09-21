@@ -198,6 +198,8 @@ def test_theme_css_keeps_the_ledger_palette_and_the_card_class():
     from ledger_mirror.ui import theme
 
     assert "#f7f3eb" in theme.CSS and "#df8f32" in theme.CSS and ".lm-card" in theme.CSS
+    for name in (".lm-table td.lm-pos", ".lm-table td.lm-neg", ".lm-table td.lm-muted"):
+        assert name in theme.CSS  # score colours must outrank the table's default ink colour (04D P1)
     for name in ("header[data-testid=\"stHeader\"]", "#MainMenu", "footer"):
         assert name in theme.CSS  # Streamlit's own chrome stays hidden
     palette = {

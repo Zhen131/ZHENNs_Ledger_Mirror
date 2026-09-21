@@ -115,9 +115,9 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-accent-card .lm-byline {{ font-size: 12px; color: {MUTED}; margin: 4px 0 0 0; }}
 
 /* ---- text colours, mono block ---- */
-.lm-pos {{ color: {SUCCESS}; }}
-.lm-neg {{ color: {DANGER}; }}
-.lm-muted {{ color: {MUTED}; }}
+.lm-pos, .lm-table td.lm-pos {{ color: {SUCCESS}; }}
+.lm-neg, .lm-table td.lm-neg {{ color: {DANGER}; }}
+.lm-muted, .lm-table td.lm-muted {{ color: {MUTED}; }}
 .lm-mono {{ font-family: {MONO_STACK}; font-size: 13px; line-height: 1.6; color: {MUTED}; white-space: pre-wrap; margin: 0; }}
 
 /* ---- tables ---- */

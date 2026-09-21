@@ -1,125 +1,153 @@
-# ZHENN Ledger Mirror（账本镜子）
+# ZHENN Ledger Mirror
 
-> 英文版见 `README.en.md`（公开前以英文版为准；目前中文版是开发期主文档）。
+> 中文版见 [`README.zh.md`](README.zh.md). This English file is the main one.
 
-一面给自己用的镜子。它读 [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger) 导出的备份 JSON，把每一笔交易的三样东西摆在一起：**我说的**（下单时写的那句话）、**我做的**（交易本身）、**后来的**（7、30、90 天后价格怎么走），然后闭嘴——它永远不告诉你该买还是该卖。
+A local-only mirror for a personal trading ledger. It reads the plaintext backup exported by [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger), lines up three things for every trade — **what you said** (the free-text note written at order time), **what you did** (the trade itself) and **what happened next** (the price 7, 30 and 90 days later) — and shows the result without ever telling you what to do.
 
-全部在本机跑：语言模型走 [Ollama](https://ollama.com)，唯一的联网是一次性下载公开 K 线并缓存成 CSV，账本里的任何内容都不会离开这台电脑。
+Everything runs on this machine. The language model runs through [Ollama](https://ollama.com); the only network access is a one-time download of public hourly candles, cached as CSV and never containing anything from the ledger. The demo pages listen on `localhost` only and send no usage statistics.
 
-## 三层
+## What it does
 
-| 层 | 名字 | 产出 | 要不要模型 |
+| Layer | Name | What it produces | Needs a language model? |
 | --- | --- | --- | --- |
-| 1 | 照镜子 | 每笔交易：原话拆成格子、交易、N 天后的成绩 | 只有「拆格子」要 |
-| 2 | 体检 | 对整张表算六个有论文出处的行为指标（处置效应、过度交易、追高、亏后加码、排名效应、回购效应） | 不要 |
-| 3 | 下单前照一下 | 现在写一句 → 在过去找相似时刻 → 摆数字 → 一段只陈述事实的话 | 拆格子 + 写总结 |
+| 1 | Mirror | Per trade: the note broken into fields, the trade, the N-day outcome | Yes, once, to break the notes into fields (`extract`) |
+| 2 | Check-up | Six behavioural indicators from the trade table and hourly candles: disposition effect, monthly turnover, chasing, adding after a loss, rank effect, repurchase | No |
+| 3 | Look before you leap | Type a thought now → find similar past moments → count what happened → a paragraph that states facts only | Yes |
 
-设计说明（agent 怎么分工、参数怎么选、为什么不会给建议）见 `docs/design.md`（英文）。
+The program never outputs "buy" or "sell". Every summary ends with a note that it is not investment advice. `docs/design.md` explains the agents, the feedback loop, the parameter choices and the definitions.
 
-## 现状（2026-09-19）
+## Status (2026-09-21)
 
-- 01 批「数据地基」完成：读导出、数原话覆盖率、拉 K 线、算成绩、处置效应。
-- 02 批「三层最小版」在分支 `w17-02-three-layers` 上完成，等产品负责人验收：人话识别、非决策过滤、回忆清单解析、六个指标、演示账本生成器与严格校验器、格子 v2（6 格模型读 + 2 格关键词）、评测、镜子与找相似收尾、离线开关。合同在日志仓库 `01一些进度/日志/week17_260915/02B_…`，执行报告 `02C_…`。
-- 用途：德布勒森大学 DEIK.AI Challenge 2026 Demo 赛，以及 *Introduction to NLP* 课程项目。
+- Batch 01, the data foundation, and batch 02, the three-layer minimum (words, non-decision trades, the recall sheet, six indicators, the demo-ledger generator with a strict checker, fields v2, evaluation, mirror and look, `--offline`), are merged into `main`.
+- Batch 03, the demo data: a masked demo ledger exists only in a private directory outside the repository; nothing of it is in Git.
+- Batch 04, the demo pages (`ledger-mirror ui`), is on the branch `w17-04-demo-ui`, waiting for review.
+- Built for the DEIK.AI Challenge 2026 demo round and the *Introduction to NLP* course project at the University of Debrecen.
 
-## 数据边界（最重要的一节）
+## Data boundary
 
-- **真实导出永远不进这个仓库**，也不放进仓库目录。它在电脑的私人目录里，跑命令时用 `--data-dir` 指过去。
-- `data/` 在 `.gitignore` 里，只放公开 K 线缓存和虚构样例算出来的东西。
-- `samples/` 里是一份**虚构**的备份（51 笔、4 个币、39 句中英原话），形状和真导出完全一致。所有测试和开发只用它。
-- 演示用的账本是「真实交易 × 一个只有本人知道的常数 k + 本人自己补写的话」，打码不造假：六个指标在原件和演示账本上算出来完全一样，`make-demo` 每次都核对这一点。k 不写进任何文件。
-- 本项目**不改账本的代码**，只读它导出的文件。
-- 一道保险：输入文件名形如 `*-backup-*.json`（账本导出的命名）而 `--data-dir` 或 `--out` 落在仓库目录内时，程序拒绝运行。
+- **A real export never enters this repository**, not even its directory. It lives in a private directory on the machine, and every command is pointed at it with `--data-dir`.
+- `data/` is git-ignored and holds only public candle caches and what the fictional sample produces.
+- `samples/` holds a **fictional** backup (51 trades, 4 assets, 39 Chinese and English notes) with the exact shape of a real export. Every test and every screenshot uses it.
+- The demo ledger is "real trades × one constant k that only its owner knows, plus the owner's own sentences": masking, not fabrication. All six indicators come out identical on the original and on the demo; `make-demo` checks that every time. k is never written anywhere.
+- This project **never modifies the ledger's code**; it only reads the file the ledger exports.
+- One safety rail: when the input file is named like a ledger export (`*-backup-*.json`), or a side file (notes, gold, excluded ids) lives outside the repository, and `--data-dir` or an output path falls inside the repository, the program refuses to run.
 
-## 安装
+## Requirements and installation
 
-虚拟环境要放在 **iCloud 之外**（iCloud 会把 `.venv` 里的文件标成 hidden，Python 3.12 因此读不到 `.pth`，编辑安装会失效）。
+- macOS on Apple Silicon (tested on a 16 GB machine), Python 3.12
+- Ollama with a 7–8B model (default `qwen2.5:7b`: `ollama pull qwen2.5:7b`); only `extract` and `look` (and page 3 of the UI) need it
+
+Keep the virtual environment **outside** iCloud Drive: iCloud marks files inside it as hidden, and Python 3.12 refuses to read a hidden `.pth` file, which breaks the editable install.
 
 ```bash
 python3.12 -m venv ~/.venvs/zhenn-ledger-mirror
 source ~/.venvs/zhenn-ledger-mirror/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,ui]"
 pytest
 ```
 
-需要 Ollama 桌面版（开机自启）和一个 7～8B 模型：`ollama pull qwen2.5:7b`。
+## Commands
 
-## 命令
-
-所有命令只读一份备份文件，只写 `--data-dir`（默认 `data/`）、各命令的 `--out` 和标准输出。全局参数：`--data-dir <目录>`、`--offline`（K 线缓存有就用、不补拉，缺的时段按未到期处理并在输出里说明）。
+All commands read one backup file and write only under `--data-dir` (default `data/`), a command's `--out`, and stdout. Global options: `--data-dir <dir>`, `--offline` (use the candle cache as it is, never fetch; moments past the cached end count as not due and the output says so).
 
 ```bash
-ledger-mirror coverage    samples/sample_backup.json   # 多少笔有人话（只出笔数和比例）+ 非决策交易各原因计数
-ledger-mirror candles     samples/sample_backup.json   # 下载并缓存小时 K 线
-ledger-mirror outcomes    samples/sample_backup.json   # 每笔 1/7/30/60/90/120 天成绩
-ledger-mirror disposition samples/sample_backup.json   # 处置效应（Odean 1998）
-ledger-mirror checkup     samples/sample_backup.json   # 体检：六个指标（A2、A6 两个口径都算），只出比例和笔数；--json 另存
-ledger-mirror strict-check samples/sample_backup.json  # 按账本自己的导入规则复检一份备份文件
+ledger-mirror coverage      samples/sample_backup.json   # how many trades carry the trader's own words (counts and ratios) + non-decision counts
+ledger-mirror candles       samples/sample_backup.json   # download and cache hourly candles
+ledger-mirror outcomes      samples/sample_backup.json   # score every trade at 1/7/30/60/90/120 days
+ledger-mirror disposition   samples/sample_backup.json   # disposition effect (Odean 1998)
+ledger-mirror checkup       samples/sample_backup.json   # layer 2: the six indicators (A2 and A6 in both definitions), ratios and counts only; --json saves them
+ledger-mirror strict-check  samples/sample_backup.json   # re-run the ledger's own import rules on a backup file
 
-# 回忆清单 → 三份文件（来源旁注、排除名单、考卷）；清单改了就重跑，会覆盖
-ledger-mirror ingest-recall <清单.md> --backup <导出.json> --out <目录>
+# recall sheet → three files (sentence sources, excluded ids, answer key); rerun after editing the sheet
+ledger-mirror ingest-recall <sheet.md> --backup <export.json> --out <dir>
 
-# 演示账本：数量、手续费、金额同乘 k，现金换成一笔期初存入；生成后自动严格校验、读回、核对六个指标原件 vs 演示
-ledger-mirror make-demo <导出.json> --k <k> --cash 10000 --notes <notes_sources.json> --exclude <excluded_trade_ids.json> --gold <gold.json> --out <目录> [--show-max-k]
+# the demo ledger: quantity, fee and total value × k, cash replaced by one opening deposit; then strict-check, read-back and the six-indicator equality run
+ledger-mirror make-demo <export.json> --k <k> --cash 10000 --notes <notes_sources.json> --exclude <excluded_trade_ids.json> --gold <gold.json> --out <dir> [--show-max-k]
 
-# 下面三个要 Ollama 在跑
-ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline   # 拆格子 + 对考卷打分（39 句虚构样例是回归测试）
-ledger-mirror extract <导出.json> --notes <notes_sources.json> --gold <gold.json> --baseline          # 真实评测：--notes 里每一句都评
-ledger-mirror mirror  samples/sample_backup.json [--notes …] [--exclude …]   # 镜子表（8 格 + 来源列）、分组成绩、四格图、时间散点图
-ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"   # 找相似（不足 3 笔只列日期）→ 事实单 → 一段话
+# the three below need Ollama running
+ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline   # break notes into fields and score against the key (the 39 fictional notes are a regression test)
+ledger-mirror extract <export.json> --notes <notes_sources.json> --gold <gold.json> --baseline          # the real evaluation: every sentence in --notes
+ledger-mirror mirror  samples/sample_backup.json [--notes …] [--exclude …]   # the mirror table (8 fields + a source column), grouped scores, two charts
+ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"   # similar moments (dates only under three) → fact sheet → one paragraph
 ```
 
-各命令都接受 `--exclude <excluded_trade_ids.json>`（`coverage`、`disposition`、`checkup`、`mirror`、`look`）：这些交易和程序自己认出的非决策交易（做任务的一买一卖、空投币的卖出）照样参与持仓和现金，但不当样本。
+`coverage`, `disposition`, `checkup`, `mirror`, `look` and `ui` accept `--exclude <excluded_trade_ids.json>`: those trades, like the non-decision trades the program recognises itself (exchange-task round trips, sales of airdropped coins), still move holdings and cash but are never samples.
 
-真实数据示例（文件在私人目录，输出也写去私人目录；k 只在命令行传，不写进任何文件）：
+With a real export, every file lives in a private directory and every output goes back there; k is typed on the command line only:
 
 ```bash
-P=~/Downloads/ledger-mirror-private
-ledger-mirror --data-dir $P coverage ~/Downloads/<真实导出>.json --exclude $P/excluded_trade_ids.json
-ledger-mirror --data-dir $P ingest-recall $P/<清单>.md --backup ~/Downloads/<真实导出>.json --out $P
-ledger-mirror --data-dir $P --offline checkup ~/Downloads/<真实导出>.json --exclude $P/excluded_trade_ids.json
-ledger-mirror --data-dir $P make-demo ~/Downloads/<真实导出>.json --k <k> --cash 10000 --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
+P=<private-dir>
+ledger-mirror --data-dir $P coverage <export.json> --exclude $P/excluded_trade_ids.json
+ledger-mirror --data-dir $P ingest-recall $P/<sheet>.md --backup <export.json> --out $P
+ledger-mirror --data-dir $P --offline checkup <export.json> --exclude $P/excluded_trade_ids.json
+ledger-mirror --data-dir $P make-demo <export.json> --k <k> --cash 10000 --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
 ```
 
-## 仓库结构
+## Demo UI
+
+Three pages that look like the ledger itself (its palette, cards and sidebar), built with Streamlit. Install the `[ui]` extra (`pip install -e ".[dev,ui]"`), then:
+
+```bash
+ledger-mirror --offline ui samples/sample_backup.json                       # the fictional sample
+ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo                   # the demo ledger written by make-demo
+```
+
+`--demo-dir` infers the files by their standard names: the directory's only `*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json` and `notes_fields.jsonl`; `--notes`, `--exclude` and `--fields` override the inference, and a missing file is reported in one line. The real-data guard applies as to every other command, so a demo directory outside the repository needs `--data-dir` outside it too. The server starts on `localhost` only (`--port`, default 8501), opens a browser tab (`--no-browser` to skip), and writes nothing.
+
+| Page | What it shows | Model? |
+| --- | --- | --- |
+| Check-up | The counts, the six indicators as cards (reading, n, source, a dot for enough trades / small sample / not computable), and a Details card with monthly turnover, A6 in the liquidation definition and A1's four counts | No |
+| Mirror | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7/30/90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
+| Look before you leap | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer. Nothing typed is saved | Yes — if Ollama is not running, this page says so and the other two work as usual |
+
+The pages read what the command line computed (`compute_checkup`, `mirror_table`); no number is computed only for the screen, and no quantity, price or amount ever reaches a page. Screenshots on the fictional sample:
+
+![Check-up](docs/img/ui_checkup.png)
+
+![Mirror](docs/img/ui_mirror.png)
+
+![Look before you leap](docs/img/ui_look.png)
+
+## Repository layout
 
 ```
 src/ledger_mirror/
-  backup.py       读备份 JSON
-  words.py        哪些 note/rawText 是人写的（模板句、JSON 一律不算）
-  coverage.py     人话覆盖率
-  decisions.py    非决策交易（做任务往返、空投币卖出、无成本卖出、清单排除）：参与持仓、不当样本
-  recall.py       回忆清单 → notes_sources.json / excluded_trade_ids.json / gold.json
-  prices.py       K 线下载与缓存（Binance 为主，OKX 回退；--offline 只读缓存）
-  outcomes.py     N 天后成绩
-  holdings.py     持仓与均价回放（所有交易都算）
-  disposition.py  处置效应
-  checkup.py      六个指标 A1～A6
-  demo_ledger.py  演示账本生成器（× k、期初存入、换 id、写入原话）
-  strict_check.py 按账本校验器复刻的严格校验
-  guard.py        真实导出不许指向仓库内目录
-  schema.py       格子 v2 的定义与词表
-  keywords.py     关键词读的两格：certainty、self_control
-  agents/         抽取员、核对员、总结员、baseline、Ollama 封装、来回循环
-  evaluate.py     对考卷打分（准确率、说错数）
-  mirror.py       镜子表、来源列、四格图、时间散点图
-  look.py         找相似与事实单（不足 3 笔只列日期）
-  cli.py          命令行入口
-samples/          虚构样例与标准答案（v2 格子）
-tests/            离线测试（不联网、不用模型）
-docs/design.md    设计说明
+  backup.py       read the backup JSON
+  words.py        which note / rawText is the trader's own words (template sentences and JSON never are)
+  coverage.py     how many trades carry words
+  decisions.py    non-decision trades (task round trips, airdrop sales, no cost basis, excluded on the sheet): in holdings, never samples
+  recall.py       recall sheet → notes_sources.json / excluded_trade_ids.json / gold.json
+  prices.py       candle download and cache (Binance first, OKX fallback; --offline reads the cache only)
+  outcomes.py     N-day scores
+  holdings.py     holdings and average cost replayed from every trade
+  disposition.py  disposition effect
+  checkup.py      the six indicators A1–A6
+  demo_ledger.py  the demo-ledger generator (× k, opening deposit, new ids, the trader's sentences)
+  strict_check.py the ledger's import validation, re-implemented
+  guard.py        real exports never point at a directory inside the repository
+  schema.py       fields v2: definitions and vocabulary
+  keywords.py     the two keyword fields: certainty, self_control
+  agents/         extractor, checker, summarizer, baseline, the Ollama wrapper, the loop
+  evaluate.py     scoring against the answer key (accuracy, wrong fields)
+  mirror.py       the mirror table, source column, quadrant chart, timeline chart
+  look.py         similar moments and the fact sheet (dates only under three)
+  ui/             the demo pages: data.py (plain functions, tested), theme.py, components.py, charts.py, pages.py, app.py
+  cli.py          command-line entry point
+samples/          the fictional sample and its answer key (fields v2)
+tests/            offline tests (no network, no model, no Streamlit)
+docs/design.md    design notes; docs/img/ screenshots of the sample
 ```
 
-## 定义
+## Definitions
 
-- **人话**：`note` 或 `rawText` 里不是模板句（含「完全成交现货」「按该委托的账单余额变动合并」「按委托合并」「Structured ledger entry」「替代原手工录入」）、也不是 JSON 的文字；两栏都是人话时取 `note`。
-- **非决策交易**：同一资产买入后 15 分钟内卖出且卖出量 ≤ 买入量 × 1.1（两笔都算）；卖出前没买过、但有空投/利息/赠送划转的资产；卖出前既没买过也没划转的；回忆清单里标「排除」的。持仓、均价、现金照算，只是不进任何指标、镜子表、找相似的样本。
-- **成绩**：N 天后那一小时 K 线收盘价相对成交价的涨跌幅，买入涨为正、卖出跌为正，不扣手续费。
-- **六个指标**（只用交易表和小时 K 线，不读原话；每个都带 n 和出处）：
-  - A1 处置效应 PGR − PLR（Odean 1998）；卖出日 < 10 标样本小。
-  - A2 月换手率，两个口径：当月（买＋卖金额）÷ 月末持仓市值（02A）；当月（买＋卖）÷ 2 ÷ 月初持仓市值（Barber & Odean 2000）。
-  - A3 追高：每笔买入的 24 小时涨幅在该币自身全期分布里的百分位，落在前 10% 的占比 vs 基准 10%，并比较这些买入与其余买入的 30 天平均成绩（Barber & Odean 2008）。
-  - A4 亏了之后加码：卖出后 7 天内的第一笔买入金额 ÷ 当时持仓市值，亏后 vs 赚后各给平均，任一侧 < 5 笔不显示（Coval & Shumway 2005）。
-  - A5 排名效应：卖出时持仓 ≥ 3 个资产，被卖的是不是收益最高或最低的；占比 vs 基准 2 ÷ 持仓数（Hartzmark 2015）。
-  - A6 回购效应：卖出后 90 天内买回同一资产的比例，赚着卖 vs 亏着卖；两个口径：任意卖出、清仓卖出（Strahilevitz, Odean & Barber 2011）。
-- **演示账本**：交易全部保留，`quantity`、`fee`、`totalValue`、划转数量同乘 k；价格、时间、币名不动；现金换成最早一笔前一天的一笔存入；`rawText` 全删、`note` 只保留本人写的话。
+- **The trader's own words**: text in `note` or `rawText` that is neither a template sentence (e.g. "完全成交现货", "按该委托的账单余额变动合并", "按委托合并", "Structured ledger entry", "替代原手工录入") nor JSON; when both columns qualify, `note` wins.
+- **Non-decision trades**: a buy followed within 15 minutes by a sell of the same asset with quantity ≤ 1.1 × the buy (both marked); a sale of an asset never bought but received by airdrop, interest or gift; a sale with no cost basis; a trade marked "exclude" on the recall sheet. Holdings, average cost and cash still count them; no indicator, no mirror row, no match does.
+- **Score**: the close of the hourly candle N days later against the execution price, positive for a buy that rose and a sell after which the price fell; fees are not deducted.
+- **The six indicators** (trades and hourly candles only, never the notes; each with its n and its source):
+  - A1 disposition effect PGR − PLR (Odean 1998); fewer than 10 sale days is flagged as a small sample.
+  - A2 monthly turnover, two definitions: (buys + sells) ÷ month-end holdings value; (buys + sells) ÷ 2 ÷ month-start holdings value (Barber & Odean 2000).
+  - A3 chasing: each buy's 24-hour move — the last completed hourly candle before the buy against the one 24 hours earlier — ranked within the asset's own distribution; share in the top 10% against a baseline of 10%, plus the 30-day mean score of those buys against the rest (Barber & Odean 2008).
+  - A4 adding after a loss: the first buy within 7 days after a sale, as a share of the holdings value at that moment, after losing vs winning sales; a side with fewer than 5 is not shown (Coval & Shumway 2005).
+  - A5 rank effect: with at least 3 positions held, whether the sold asset was the best or the worst; share against a baseline of 2 ÷ positions (Hartzmark 2015).
+  - A6 repurchase: buying the same asset back within 90 days, after winning vs losing sales, in two definitions: any sale, and liquidations (Strahilevitz, Odean & Barber 2011).
+- **The demo ledger**: every trade kept; `quantity`, `fee`, `totalValue` and transfer quantities multiplied by k; prices, times and asset names untouched; cash replaced by one deposit dated the day before the first trade; `rawText` removed everywhere, `note` kept only where it holds the trader's own sentence.

@@ -73,6 +73,21 @@ and refuses to finish if any number differs by more than one part in a
 million. `strict-check` re-implements the ledger's import validation so the
 file is known to import before anyone tries. k is never written anywhere.
 
+## The demo pages
+
+`ledger-mirror ui` shows three Streamlit pages — Check-up, Mirror, Look
+before you leap — that look like the ledger itself: its palette, cards and
+sidebar are copied from the ledger's `globals.css`, nothing is invented.
+The pages are read-only: `ui/data.py` loads the backup once and hands the
+pages the same results the command line prints (`compute_checkup`,
+`mirror_table`), so no number exists only on screen, and no column that
+could carry a quantity, price or amount ever reaches a page (`mirror_rows`
+asserts it). Only the third page computes anything, and only when asked:
+the typed sentence goes through the extractor–checker loop, the fact sheet
+and the summarizer exactly as `look` does, is never written to disk, and a
+missing Ollama becomes a one-line notice rather than an error. The server
+listens on `localhost` only, sends no usage statistics, and writes nothing.
+
 ## Parameters
 
 - **Temperature 0** for extractor and checker: labelling must be

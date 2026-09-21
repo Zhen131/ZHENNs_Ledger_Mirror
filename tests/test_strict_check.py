@@ -62,6 +62,16 @@ def test_trade_rules():
     assert any("duplicate id" in p for p in strict_check(raw))
 
 
+def test_cli_reports_a_missing_file_in_one_line(tmp_path, capsys):
+    from ledger_mirror.cli import main
+
+    missing = tmp_path / "nope.json"
+    assert main(["strict-check", str(missing)]) == 2
+    captured = capsys.readouterr()
+    assert captured.err.strip() == f"strict-check: file not found: {missing}"
+    assert captured.out == ""
+
+
 def test_holdings_replay_catches_an_oversized_sell():
     raw = load()
     sell = next(t for t in raw["ledgerData"]["trades"] if t["type"] == "sell")

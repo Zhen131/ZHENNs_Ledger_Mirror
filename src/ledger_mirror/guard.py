@@ -47,8 +47,9 @@ def check_real_data_paths(
 
     Real data is a backup named like a ledger export, or any side file
     (notes_sources.json, gold.json, excluded_trade_ids.json) that lives
-    outside the repository — the fictional ones live in samples/ or a test's
-    temporary directory inside it.
+    outside the repository. The fictional side files live in samples/;
+    pytest's temporary directory is outside the repository too, so a test
+    that writes side files there must also pass a data directory outside it.
     """
     root = root if root is not None else repo_root()
     if root is None:

@@ -365,7 +365,11 @@ def run_ingest_recall(args) -> int:
 def run_strict_check(args) -> int:
     from .strict_check import strict_check, strict_check_report
 
-    raw = json.loads(Path(args.backup).read_text(encoding="utf-8"))
+    path = Path(args.backup)
+    if not path.is_file():
+        print(f"strict-check: file not found: {path}", file=sys.stderr)
+        return 2
+    raw = json.loads(path.read_text(encoding="utf-8"))
     problems = strict_check(raw)
     print(strict_check_report(problems))
     return 1 if problems else 0

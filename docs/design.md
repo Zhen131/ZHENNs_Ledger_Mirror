@@ -104,6 +104,12 @@ file is known to import before anyone tries. k is never written anywhere.
 - **Monthly turnover**: two definitions are computed and both reported —
   the month's buy + sell value over the month-end holdings value, and
   (Barber & Odean 2000) the same volume halved over the month-start value.
+  Trades are assigned to months by their local date; the month-end value
+  is taken at the candle opening 23:00 UTC on the month's last day and the
+  month-start value at the candle opening 00:00 UTC on its first day.
+- **Gain or loss of a sale**: the sale price against the average cost of
+  the position; a sale at exactly the average cost counts as a loss (A1,
+  A4, A6).
 - **Chasing**: a buy's 24-hour move ranked within the asset's own 24-hour
   moves over the whole candle cache; "chased" = top 10%, baseline 10%.
   Past 24 h = the 24 completed hourly candles before the hour of the buy:

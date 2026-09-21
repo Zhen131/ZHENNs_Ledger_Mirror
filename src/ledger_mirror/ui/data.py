@@ -104,12 +104,17 @@ def load_demo(
     fields: str | Path | None = None,
     offline: bool = True,
     now: datetime | None = None,
+    store: CandleStore | None = None,
 ) -> DemoData:
-    """Read the backup once and compute everything the pages need. Reads only; never writes."""
+    """Read the backup once and compute everything the pages need. Reads only; never writes.
+
+    ``store`` lets a test inject fake candles; the pages let ``load_demo``
+    open the cache under ``data_dir``.
+    """
     now = now or datetime.now(timezone.utc)
     loaded = load_backup(backup)
     trades = mark_non_decisions(trades_frame(loaded), loaded.asset_transfers, load_excluded_ids(exclude))
-    store = CandleStore(data_dir, offline=offline)
+    store = store or CandleStore(data_dir, offline=offline)
     markets = ensure_candles(loaded, trades, store)
     bundle = prepare_table(trades, store, markets, fields_path=fields, notes_path=notes, now=now)
     indicators = compute_checkup(bundle.scored, store, markets, now=now)
@@ -122,7 +127,7 @@ def load_demo(
         notes=sentences_by_id(trades, bundle.notes),
         fields_by_id=bundle.fields_by_id,
         markets=markets,
-        offline_note=store.offline_note() if offline else None,
+        offline_note=store.offline_note() if store.offline else None,
         fields_note=bundle.fields_note,
         now=now,
     )

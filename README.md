@@ -1,41 +1,38 @@
-# ZHENN Ledger Mirror
+# Zhenn's Ledger Mirror
 
-> 中文版见 [`README.zh.md`](README.zh.md). This English file is the main one.
+> 中文版见 [`README.zh.md`](README.zh.md)（开发期文档）。This English file is the main one.
 
-A local-only mirror for a personal trading ledger. It reads the plaintext backup exported by [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger), lines up three things for every trade — **what you said** (the free-text note written at order time), **what you did** (the trade itself) and **what happened next** (the price 7, 30 and 90 days later) — and shows the result without ever telling you what to do.
+A mirror for a personal trading ledger. It reads the backup exported by [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger) and, for every trade, puts three things side by side:
 
-Everything runs on this machine. The language model runs through [Ollama](https://ollama.com); the only network access is a one-time download of public hourly candles, cached as CSV and never containing anything from the ledger. The demo pages listen on `localhost` only and send no usage statistics.
+- **what you said** — the sentence you wrote when you placed the order,
+- **what you did** — the trade itself,
+- **what happened next** — the price 7, 30 and 90 days later.
+
+Then it stays quiet. The program never says "buy" or "sell", never predicts, never scores your wallet. It scores decisions, one at a time, at fixed horizons, and shows you the pattern. Every summary ends with the same sentence: *This is a summary of your own past records, not investment advice.*
+
+Everything runs on your own machine. The language model runs through [Ollama](https://ollama.com); the only network access is a one-time download of public hourly candles, cached as CSV. Nothing from the ledger leaves the computer, and the demo pages listen on `localhost` only.
+
+![Check-up page on the fictional sample](docs/img/ui_checkup.png)
+
+## Why a mirror
+
+A trading ledger records what you did. It cannot tell you whether you are becoming a better judge or a worse one, because the reasoning behind each trade is gone the moment the order fills. A mirror keeps that reasoning next to the outcome, so that the next time you feel the same way you can see what that feeling has cost or earned you before.
+
+Two things follow from that. The words must be honest, and people are only honest in a notebook nobody else reads — hence local-only, encrypted at the source, no cloud. And the mirror must not judge, or you will stop writing in it — hence facts only, no advice.
 
 ## What it does
 
-| Layer | Name | What it produces | Needs a language model? |
+| Layer | Name | What it produces | Language model? |
 | --- | --- | --- | --- |
-| 1 | Mirror | Per trade: the note broken into fields, the trade, the N-day outcome | Yes, once, to break the notes into fields (`extract`) |
-| 2 | Check-up | Six behavioural indicators from the trade table and hourly candles: disposition effect, monthly turnover, chasing, adding after a loss, rank effect, repurchase | No |
-| 3 | Look before you leap | Type a thought now → find similar past moments → count what happened → a paragraph that states facts only | Yes |
+| 1 | **Mirror** | One row per trade: your sentence broken into eight fields, the trade, the outcome at 7 / 30 / 90 days | Once, to break sentences into fields |
+| 2 | **Check-up** | Six behavioural indicators computed from trades and candles alone, each with its sample size and its source in the literature: disposition effect, monthly turnover, chasing, adding after a loss, rank effect, repurchase | No |
+| 3 | **Look before you leap** | Type what you are thinking now. It is broken into the same fields, matched against your past sentences, and the outcomes of those moments are counted. One paragraph states the facts | Yes |
 
-The program never outputs "buy" or "sell". Every summary ends with a note that it is not investment advice. `docs/design.md` explains the agents, the feedback loop, the parameter choices and the definitions.
+The three layers are also three pages of a small web app that looks like the ledger itself (see [Demo pages](#demo-pages)).
 
-## Status (2026-09-21)
+## Quick start
 
-- Batch 01, the data foundation, and batch 02, the three-layer minimum (words, non-decision trades, the recall sheet, six indicators, the demo-ledger generator with a strict checker, fields v2, evaluation, mirror and look, `--offline`), are merged into `main`.
-- Batch 03, the demo data: a masked demo ledger exists only in a private directory outside the repository; nothing of it is in Git.
-- Batch 04, the demo pages (`ledger-mirror ui`), is on the branch `w17-04-demo-ui`, waiting for review.
-- Built for the DEIK.AI Challenge 2026 demo round and the *Introduction to NLP* course project at the University of Debrecen.
-
-## Data boundary
-
-- **A real export never enters this repository**, not even its directory. It lives in a private directory on the machine, and every command is pointed at it with `--data-dir`.
-- `data/` is git-ignored and holds only public candle caches and what the fictional sample produces.
-- `samples/` holds a **fictional** backup (51 trades, 4 assets, 39 Chinese and English notes) with the exact shape of a real export. Every test and every screenshot uses it.
-- The demo ledger is "real trades × one constant k that only its owner knows, plus the owner's own sentences": masking, not fabrication. All six indicators come out identical on the original and on the demo; `make-demo` checks that every time. k is never written anywhere.
-- This project **never modifies the ledger's code**; it only reads the file the ledger exports.
-- One safety rail: when the input file is named like a ledger export (`*-backup-*.json`), or a side file (notes, gold, excluded ids) lives outside the repository, and `--data-dir` or an output path falls inside the repository, the program refuses to run.
-
-## Requirements and installation
-
-- macOS on Apple Silicon (tested on a 16 GB machine), Python 3.12
-- Ollama with a 7–8B model (default `qwen2.5:7b`: `ollama pull qwen2.5:7b`); only `extract` and `look` (and page 3 of the UI) need it
+Requirements: macOS on Apple Silicon (tested on 16 GB), Python 3.12, and Ollama with a 7–8B model for the two commands that read text (`ollama pull qwen2.5:7b`).
 
 Keep the virtual environment **outside** iCloud Drive: iCloud marks files inside it as hidden, and Python 3.12 refuses to read a hidden `.pth` file, which breaks the editable install.
 
@@ -43,111 +40,154 @@ Keep the virtual environment **outside** iCloud Drive: iCloud marks files inside
 python3.12 -m venv ~/.venvs/zhenn-ledger-mirror
 source ~/.venvs/zhenn-ledger-mirror/bin/activate
 pip install -e ".[dev,ui]"
-pytest
+pytest                                             # offline: no network, no model, no Streamlit
 ```
 
-## Commands
-
-All commands read one backup file and write only under `--data-dir` (default `data/`), a command's `--out`, and stdout. Global options: `--data-dir <dir>`, `--offline` (use the candle cache as it is, never fetch; moments past the cached end count as not due and the output says so).
+Try it on the fictional sample that ships with the repository (51 trades, 4 assets, 39 made-up sentences in Chinese and English):
 
 ```bash
-ledger-mirror coverage      samples/sample_backup.json   # how many trades carry the trader's own words (counts and ratios) + non-decision counts
-ledger-mirror candles       samples/sample_backup.json   # download and cache hourly candles
-ledger-mirror outcomes      samples/sample_backup.json   # score every trade at 1/7/30/60/90/120 days
-ledger-mirror disposition   samples/sample_backup.json   # disposition effect (Odean 1998)
-ledger-mirror checkup       samples/sample_backup.json   # layer 2: the six indicators (A2 and A6 in both definitions), ratios and counts only; --json saves them
-ledger-mirror strict-check  samples/sample_backup.json   # re-run the ledger's own import rules on a backup file
-
-# recall sheet → three files (sentence sources, excluded ids, answer key); rerun after editing the sheet
-ledger-mirror ingest-recall <sheet.md> --backup <export.json> --out <dir>
-
-# the demo ledger: quantity, fee and total value × k, cash replaced by one opening deposit; then strict-check, read-back and the six-indicator equality run
-ledger-mirror make-demo <export.json> --k <k> --cash 10000 --notes <notes_sources.json> --exclude <excluded_trade_ids.json> --gold <gold.json> --out <dir> [--show-max-k]
-
-# the three below need Ollama running
-ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline   # break notes into fields and score against the key (the 39 fictional notes are a regression test)
-ledger-mirror extract <export.json> --notes <notes_sources.json> --gold <gold.json> --baseline          # the real evaluation: every sentence in --notes
-ledger-mirror mirror  samples/sample_backup.json [--notes …] [--exclude …]   # the mirror table (8 fields + a source column), grouped scores, two charts
-ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"   # similar moments (dates only under three) → fact sheet → one paragraph
+ledger-mirror candles  samples/sample_backup.json   # one-time download of hourly candles into data/
+ledger-mirror checkup  samples/sample_backup.json   # the six indicators
+ledger-mirror --offline ui samples/sample_backup.json   # the three pages in your browser
 ```
 
-`coverage`, `disposition`, `checkup`, `mirror`, `look` and `ui` accept `--exclude <excluded_trade_ids.json>`: those trades, like the non-decision trades the program recognises itself (exchange-task round trips, sales of airdropped coins), still move holdings and cash but are never samples.
+## Using your own ledger
 
-With a real export, every file lives in a private directory and every output goes back there; k is typed on the command line only:
+Export a plaintext backup from the ledger and keep it, together with everything computed from it, in a private directory outside this repository. Every command takes `--data-dir` to point there; a guard refuses to run if a file named like a real export would land inside the repository.
 
 ```bash
 P=<private-dir>
-ledger-mirror --data-dir $P coverage <export.json> --exclude $P/excluded_trade_ids.json
-ledger-mirror --data-dir $P ingest-recall $P/<sheet>.md --backup <export.json> --out $P
-ledger-mirror --data-dir $P --offline checkup <export.json> --exclude $P/excluded_trade_ids.json
-ledger-mirror --data-dir $P make-demo <export.json> --k <k> --cash 10000 --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
+E=<private-dir>/<your-export>.json
+
+ledger-mirror --data-dir $P coverage $E              # how many trades carry your own words (counts only)
+ledger-mirror --data-dir $P candles  $E              # hourly candles for every asset you traded
+ledger-mirror --data-dir $P checkup  $E              # layer 2
+ledger-mirror --data-dir $P extract  $E              # layer 1: break every sentence into fields (needs Ollama)
+ledger-mirror --data-dir $P mirror   $E              # the mirror table and two charts
+ledger-mirror --data-dir $P look     $E "the thought you have right now"   # layer 3
 ```
 
-## Demo UI
-
-Three pages that look like the ledger itself (its palette, cards and sidebar), built with Streamlit. Install the `[ui]` extra (`pip install -e ".[dev,ui]"`), then:
+If your history has few sentences (most do — nobody writes on every trade), the recall sheet fills the gap: a Markdown table where you pick trades, look at what you could see at the time, and write what you were thinking. `ingest-recall` turns it into sentence sources (each tagged *recalled*, never mixed up with what you wrote at the time), an exclusion list, and an answer key for evaluating the model:
 
 ```bash
-ledger-mirror --offline ui samples/sample_backup.json                       # the fictional sample
-ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo                   # the demo ledger written by make-demo
+ledger-mirror --data-dir $P ingest-recall $P/recall.md --backup $E --out $P
+ledger-mirror --data-dir $P extract $E --notes $P/notes_sources.json --gold $P/gold.json --baseline
 ```
 
-`--demo-dir` infers the files by their standard names: the directory's only `*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json` and `notes_fields.jsonl`; `--notes`, `--exclude` and `--fields` override the inference, and a missing file is reported in one line. The real-data guard applies as to every other command, so a demo directory outside the repository needs `--data-dir` outside it too. The server starts on `localhost` only (`--port`, default 8501), opens a browser tab (`--no-browser` to skip), and writes nothing.
+## The demo ledger: masking, not fabrication
+
+To show the mirror to other people without showing them your money, `make-demo` builds a second ledger from the real one: every quantity, fee and total value is multiplied by one constant *k*, cash is replaced by a single opening deposit, machine-generated notes are dropped, and only your own sentences are kept. Prices, times, assets and directions are untouched, so every ratio, every score and all six indicators come out **identical** on the original and on the demo — `make-demo` recomputes them on both and refuses to finish if they differ by more than one part in a million. *k* is typed on the command line and never written anywhere.
+
+```bash
+ledger-mirror --data-dir $P make-demo $E --k <k> --cash 10000 \
+    --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
+ledger-mirror --data-dir $P extract $P/demo/<demo>-backup-v3.json --notes $P/demo/notes_sources_demo.json --out $P/demo/notes_fields.jsonl
+ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo
+```
+
+The demo ledger passes the ledger's own import validation (`strict-check` re-implements it), so it can be opened in the ledger app like any backup.
+
+## Demo pages
+
+`ledger-mirror ui` starts a Streamlit app with the ledger's own palette, cards and sidebar. It reads what the command line computed and computes nothing new for the screen; no quantity, price or amount ever reaches a page; nothing typed is saved.
 
 | Page | What it shows | Model? |
 | --- | --- | --- |
-| Check-up | The counts, the six indicators as cards (reading, n, source, a dot for enough trades / small sample / not computable), and a Details card with monthly turnover, A6 in the liquidation definition and A1's four counts | No |
-| Mirror | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7/30/90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
-| Look before you leap | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer. Nothing typed is saved | Yes — if Ollama is not running, this page says so and the other two work as usual |
+| **Check-up** | The counts, the six indicators as cards (reading, *n*, source, and a dot for *enough trades / small sample / not computable* — coloured by sample size, never by good or bad), and a Details card with turnover month by month | No |
+| **Mirror** | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7 / 30 / 90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
+| **Look before you leap** | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer | Yes — if Ollama is not running, this page says so and the other two work as usual |
 
-The pages read what the command line computed (`compute_checkup`, `mirror_table`); no number is computed only for the screen, and no quantity, price or amount ever reaches a page. Screenshots on the fictional sample:
+`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--port` (default 8501) and `--no-browser` are the only other options.
 
-![Check-up](docs/img/ui_checkup.png)
-
-![Mirror](docs/img/ui_mirror.png)
+![Mirror page](docs/img/ui_mirror.png)
 
 ![Look before you leap](docs/img/ui_look.png)
+
+## How the language model is used
+
+Three agents share one local model (`qwen2.5:7b`, temperature 0, fixed seed, 4k context), each with its own system instruction:
+
+- the **extractor** breaks a sentence into six fields — valence, arousal, expectation, intent, reason, horizon — and must quote, character for character, the words that justify every field it fills;
+- the **checker** reads the same sentence and rejects any field whose quote is not in it or does not support it; a rejected field goes back to the extractor, at most twice, and ends as *unstated* if it still cannot be justified;
+- the **summarizer** sees only the fact sheet (counts, hit rates, mean scores, dates) and writes one paragraph; a guard scans it for advice words in both languages and falls back to a template if any appear.
+
+Two more fields, certainty and self-control, are read by keyword lists, not by the model. A **baseline** — the same model, one prompt, no quotes, no checker — runs alongside for comparison. The design choice is that *saying nothing beats saying something wrong*: on the owner's own sentences the loop fills fewer fields than the baseline and gets fewer of them wrong (9 wrong fields against 27 on the same 57 answers). Parameters, prompts and definitions are in [`docs/design.md`](docs/design.md).
+
+## What the numbers mean
+
+- **Your own words**: text in `note` or `rawText` that is neither a template sentence from an import tool nor JSON; when both columns qualify, `note` wins.
+- **Decision trades**: everything except a buy followed within 15 minutes by a sell of the same asset (an exchange task), a sale of an asset you never bought (airdrop, interest, gift), a sale with no cost basis, or a trade you excluded on the recall sheet. Non-decision trades still move holdings and cash; they are never samples.
+- **Score**: the hourly close *N* days after the trade against the execution price — positive for a buy that rose and for a sell after which the price fell; fees are not deducted. Six horizons are computed (1 / 7 / 30 / 60 / 90 / 120 days), three are shown.
+- **The six indicators** (trades and hourly candles only, never the sentences; each with its *n*):
+  - **A1 disposition effect** — PGR − PLR, the share of gains realised minus the share of losses realised, on every sale day (Odean 1998). Fewer than 10 sale days is flagged as a small sample.
+  - **A2 monthly turnover** — (buys + sells) ÷ 2 ÷ holdings value at the start of the month (Barber & Odean 2000); the month-end definition is also computed.
+  - **A3 chasing** — each buy's 24-hour move, taken from the last completed hourly candle before the buy, ranked within that asset's own distribution; the share of buys in the top 10 % against a baseline of 10 %, and the 30-day mean score of those buys against the rest (Barber & Odean 2008).
+  - **A4 adding after a loss** — the first buy within 7 days after a sale, as a share of holdings value, after losing versus winning sales; a side with fewer than 5 is not shown (Coval & Shumway 2005).
+  - **A5 rank effect** — with at least three positions, whether the asset sold was the best or the worst performer; the share against a baseline of 2 ÷ positions (Hartzmark 2015).
+  - **A6 repurchase** — buying the same asset back within 90 days, after winning versus losing sales (Strahilevitz, Odean & Barber 2011); computed for any sale and for liquidations.
+
+## Data boundary
+
+- A real export never enters this repository, not even its directory; `data/` is git-ignored and holds only public candles and what the fictional sample produces.
+- Every test, every screenshot and every example in this file uses the fictional sample in `samples/`.
+- *k* is never written anywhere; the demo ledger lives only in a private directory.
+- This project never modifies the ledger's code; it only reads the file the ledger exports.
+- Reports about real data carry ratios, counts and days, never quantities or amounts.
+
+## Status and limitations
+
+Pre-alpha, built in September 2026 for the DEIK.AI Challenge 2026 demo round at the University of Debrecen, and reused for the *Introduction to NLP* course project.
+
+- The owner's own history has 463 trades over 22 months but only three sentences written at the time; the sentence layer starts the day you start writing. Twenty recalled sentences fill the gap for the demo, each tagged as recalled.
+- Similar-moment matching is by field equality, not by meaning; fewer than three matches give dates only, never an average.
+- Excess return over the market is not computed; scores are raw price moves.
+- The model reads Chinese and English sentences; the interface is English.
 
 ## Repository layout
 
 ```
 src/ledger_mirror/
-  backup.py       read the backup JSON
-  words.py        which note / rawText is the trader's own words (template sentences and JSON never are)
-  coverage.py     how many trades carry words
-  decisions.py    non-decision trades (task round trips, airdrop sales, no cost basis, excluded on the sheet): in holdings, never samples
-  recall.py       recall sheet → notes_sources.json / excluded_trade_ids.json / gold.json
-  prices.py       candle download and cache (Binance first, OKX fallback; --offline reads the cache only)
-  outcomes.py     N-day scores
-  holdings.py     holdings and average cost replayed from every trade
-  disposition.py  disposition effect
-  checkup.py      the six indicators A1–A6
-  demo_ledger.py  the demo-ledger generator (× k, opening deposit, new ids, the trader's sentences)
-  strict_check.py the ledger's import validation, re-implemented
-  guard.py        real exports never point at a directory inside the repository
-  schema.py       fields v2: definitions and vocabulary
-  keywords.py     the two keyword fields: certainty, self_control
-  agents/         extractor, checker, summarizer, baseline, the Ollama wrapper, the loop
-  evaluate.py     scoring against the answer key (accuracy, wrong fields)
-  mirror.py       the mirror table, source column, quadrant chart, timeline chart
-  look.py         similar moments and the fact sheet (dates only under three)
-  ui/             the demo pages: data.py (plain functions, tested), theme.py, components.py, charts.py, pages.py, app.py
-  cli.py          command-line entry point
-samples/          the fictional sample and its answer key (fields v2)
-tests/            offline tests (no network, no model, no Streamlit)
-docs/design.md    design notes; docs/img/ screenshots of the sample
+  backup.py        read the backup JSON
+  words.py         which note / rawText is your own words
+  coverage.py      how many trades carry words
+  decisions.py     non-decision trades: in holdings, never samples
+  recall.py        recall sheet → sentence sources, exclusions, answer key
+  prices.py        candle download and cache (Binance first, OKX fallback; --offline reads the cache only)
+  outcomes.py      N-day scores
+  holdings.py      holdings and average cost replayed from every trade
+  disposition.py   disposition effect
+  checkup.py       the six indicators A1–A6
+  demo_ledger.py   the demo-ledger generator (× k, opening deposit, new ids, your sentences)
+  strict_check.py  the ledger's import validation, re-implemented
+  guard.py         real exports never point at a directory inside the repository
+  schema.py        the eight fields: definitions and vocabulary
+  keywords.py      the two keyword fields: certainty, self_control
+  agents/          extractor, checker, summarizer, baseline, the Ollama wrapper, the loop
+  evaluate.py      scoring against the answer key (accuracy, wrong fields)
+  mirror.py        the mirror table, grouped scores, the two charts
+  look.py          similar moments and the fact sheet
+  ui/              the demo pages: data.py (plain functions, tested), theme.py, components.py, charts.py, pages.py, app.py
+  cli.py           command-line entry point
+samples/           the fictional sample and its answer key
+tests/             offline tests (no network, no model, no Streamlit)
+docs/design.md     design notes; docs/img/ screenshots of the sample
 ```
 
-## Definitions
+## All commands
 
-- **The trader's own words**: text in `note` or `rawText` that is neither a template sentence (e.g. "完全成交现货", "按该委托的账单余额变动合并", "按委托合并", "Structured ledger entry", "替代原手工录入") nor JSON; when both columns qualify, `note` wins.
-- **Non-decision trades**: a buy followed within 15 minutes by a sell of the same asset with quantity ≤ 1.1 × the buy (both marked); a sale of an asset never bought but received by airdrop, interest or gift; a sale with no cost basis; a trade marked "exclude" on the recall sheet. Holdings, average cost and cash still count them; no indicator, no mirror row, no match does.
-- **Score**: the close of the hourly candle N days later against the execution price, positive for a buy that rose and a sell after which the price fell; fees are not deducted.
-- **The six indicators** (trades and hourly candles only, never the notes; each with its n and its source):
-  - A1 disposition effect PGR − PLR (Odean 1998); fewer than 10 sale days is flagged as a small sample.
-  - A2 monthly turnover, two definitions: (buys + sells) ÷ month-end holdings value; (buys + sells) ÷ 2 ÷ month-start holdings value (Barber & Odean 2000).
-  - A3 chasing: each buy's 24-hour move — the last completed hourly candle before the buy against the one 24 hours earlier — ranked within the asset's own distribution; share in the top 10% against a baseline of 10%, plus the 30-day mean score of those buys against the rest (Barber & Odean 2008).
-  - A4 adding after a loss: the first buy within 7 days after a sale, as a share of the holdings value at that moment, after losing vs winning sales; a side with fewer than 5 is not shown (Coval & Shumway 2005).
-  - A5 rank effect: with at least 3 positions held, whether the sold asset was the best or the worst; share against a baseline of 2 ÷ positions (Hartzmark 2015).
-  - A6 repurchase: buying the same asset back within 90 days, after winning vs losing sales, in two definitions: any sale, and liquidations (Strahilevitz, Odean & Barber 2011).
-- **The demo ledger**: every trade kept; `quantity`, `fee`, `totalValue` and transfer quantities multiplied by k; prices, times and asset names untouched; cash replaced by one deposit dated the day before the first trade; `rawText` removed everywhere, `note` kept only where it holds the trader's own sentence.
+Global options: `--data-dir <dir>` (default `data/`) and `--offline` (use the candle cache as it is; moments past its end count as not due).
+
+| Command | What it does |
+| --- | --- |
+| `coverage <backup> [--exclude …]` | How many trades carry your words; non-decision counts |
+| `candles <backup>` | Download and cache hourly candles |
+| `outcomes <backup>` | Score every trade at six horizons |
+| `disposition <backup> [--exclude …]` | Disposition effect (Odean 1998) |
+| `checkup <backup> [--exclude …] [--json …]` | The six indicators |
+| `strict-check <backup>` | Re-run the ledger's import rules on a backup file |
+| `ingest-recall <sheet.md> --backup <export> --out <dir>` | Recall sheet → `notes_sources.json`, `excluded_trade_ids.json`, `gold.json` |
+| `extract <backup> [--notes …] [--gold …] [--baseline] [--out …]` | Break sentences into fields with the local model; score against the key |
+| `make-demo <export> --k <k> --cash <usdt> --out <dir> [...]` | Build the masked demo ledger and verify it |
+| `mirror <backup> [--notes …] [--exclude …] [--fields …] [--charts-dir …]` | The mirror table, grouped scores, two charts |
+| `look <backup> "<thought>" [...]` | Similar moments → fact sheet → one paragraph |
+| `ui [backup] [--demo-dir …] [--port …] [--no-browser]` | The three pages |

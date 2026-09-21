@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 
 from ledger_mirror.checkup import (
+    _hourly_returns_24h,
     add_after_loss_indicator,
     chasing_indicator,
     compare_checkups,
@@ -16,6 +17,7 @@ from ledger_mirror.checkup import (
     flatten_numbers,
     rank_effect_indicator,
     repurchase_indicator,
+    return_before,
     turnover_indicator,
 )
 from ledger_mirror.outcomes import ensure_candles, score_trades
@@ -94,6 +96,27 @@ def test_a3_chasing_ranks_a_buy_within_its_assets_own_24h_moves(fake_store):
     assert result.value["mean_score_30d_top"] == pytest.approx(scored.loc[0, "score_30d"])
     assert result.value["mean_score_30d_rest"] == pytest.approx(scored.loc[2, "score_30d"])
     assert "small sample" in result.note
+
+
+def test_a3_takes_the_last_completed_candle_before_the_buy(fake_store):
+    """With the linear candles the 24-hour return of the candle opening at T is
+    24 / (close(T) − 24), falling hour by hour, so every rank is predictable."""
+    markets = markets_for("BTC")
+    ensure(fake_store, markets, utc(2026, 1, 1), utc(2026, 1, 3))  # 49 candles; the last 25 have a 24-hour return
+    opens, rets = _hourly_returns_24h(fake_store.load("binance", "BTCUSDT"))
+    assert len(rets) == 25
+    buy_at = utc(2026, 1, 2, 5, 30)
+    previous = utc(2026, 1, 2, 4)  # opened at 04:00, closed at 05:00: the last completed candle before 05:30
+    r = return_before(opens, rets, buy_at)
+    assert r == pytest.approx(fake_close(previous) / fake_close(previous - timedelta(hours=24)) - 1)
+    containing = utc(2026, 1, 2, 5)  # still open at 05:30: must not be used
+    assert r != pytest.approx(fake_close(containing) / fake_close(containing - timedelta(hours=24)) - 1)
+    assert return_before(opens, rets, utc(2026, 1, 2, 0, 10)) is None  # 23:00 the day before has no 24-hour return yet
+    # through the indicator: 20 of the 25 returns are smaller than the 04:00 one (19 would be smaller than the 05:00 one)
+    trades = make_trades([("b", buy_at, "buy", "BTC", 1, 1000.0)])
+    scored = score_trades(trades, fake_store, markets, horizons=(30,), now=utc(2026, 3, 1))
+    result = chasing_indicator(scored, fake_store, markets)
+    assert result.n == 1 and result.details["percentile_ranks"]["0"] == pytest.approx(20 / 25)
 
 
 def test_a4_next_buy_after_a_loss_as_a_share_of_holdings(fake_store):

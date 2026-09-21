@@ -106,6 +106,9 @@ file is known to import before anyone tries. k is never written anywhere.
   (Barber & Odean 2000) the same volume halved over the month-start value.
 - **Chasing**: a buy's 24-hour move ranked within the asset's own 24-hour
   moves over the whole candle cache; "chased" = top 10%, baseline 10%.
+  Past 24 h = the 24 completed hourly candles before the hour of the buy:
+  `close(t − 1 h) ÷ close(t − 25 h) − 1`, never the candle that contains
+  the buy (it closes up to 59 minutes after it).
 - **Repurchase**: within 90 days after a sale, in two definitions — after
   any sale, and after a liquidation (under 1% of the position left).
 - **Small samples**: fewer than 10 sale days (A1), 30 buys (A3), 5 per side

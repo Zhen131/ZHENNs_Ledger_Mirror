@@ -29,7 +29,7 @@ import pandas as pd
 
 from .disposition import compute_disposition
 from .holdings import Position, market_value, replay_positions
-from .prices import HOUR_MS, CandleStore, Provider
+from .prices import HOUR_MS, CandleStore, Provider, to_ms
 
 SMALL_SAMPLE = "small sample"
 CHASE_TOP_SHARE = 0.10
@@ -201,13 +201,34 @@ def _hourly_returns_24h(frame: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     return opens[valid], closes[valid] / earlier[valid] - 1.0
 
 
+def return_before(opens: np.ndarray, rets: np.ndarray, moment: datetime) -> float | None:
+    """The 24-hour return of the last hourly candle that had closed before ``moment``.
+
+    The candle containing a buy closes up to 59 minutes after it, so the
+    "past 24 hours" are the 24 completed candles before the buy's hour:
+    ``close(t − 1 h) ÷ close(t − 25 h) − 1`` with ``t`` the hour of the buy.
+    None when that candle has no 24-hour return in the cache.
+    """
+    moment_ms = to_ms(moment)
+    target = moment_ms - (moment_ms % HOUR_MS) - HOUR_MS
+    hit = np.flatnonzero(opens == target)
+    if len(hit) == 0:
+        return None
+    return float(rets[hit[0]])
+
+
 def chasing_indicator(
     scored: pd.DataFrame,
     store: CandleStore,
     markets: dict[str, tuple[Provider, str]],
     top_share: float = CHASE_TOP_SHARE,
 ) -> Indicator:
-    """A3. ``scored`` is the output of ``score_trades`` (needs ``score_30d``)."""
+    """A3. ``scored`` is the output of ``score_trades`` (needs ``score_30d``).
+
+    Each decision buy's 24-hour move is the one of the last completed candle
+    before it (``return_before``), ranked within every 24-hour move of the
+    same asset over the whole candle cache.
+    """
     decision = _decisions(scored)
     buys = scored[(scored["type"] == "buy") & decision]
     ranks: dict[Any, float] = {}
@@ -221,13 +242,10 @@ def chasing_indicator(
         if len(rets) == 0:
             no_return += 1
             continue
-        moment_ms = int(row.moment_utc.timestamp() * 1000)
-        target = moment_ms - (moment_ms % HOUR_MS)
-        hit = np.flatnonzero(opens == target)
-        if len(hit) == 0:
+        r = return_before(opens, rets, row.moment_utc)
+        if r is None:
             no_return += 1
             continue
-        r = rets[hit[0]]
         ranks[row.Index] = float((rets < r).sum() / len(rets))
     if not ranks:
         return Indicator("A3", "chasing", None, {}, 0, "no buy with a 24-hour return", "Barber & Odean 2008")

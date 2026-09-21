@@ -213,6 +213,7 @@ def test_theme_css_keeps_the_ledger_palette_and_the_card_class():
         assert name in theme.CSS  # score colours must outrank the table's default ink colour (04D P1)
     for name in ("header[data-testid=\"stHeader\"]", "#MainMenu", "footer"):
         assert name in theme.CSS  # Streamlit's own chrome stays hidden
+    assert "st-key-lang_switch" in theme.CSS and 'button[aria-checked="true"]' in theme.CSS  # the language switch is styled
     palette = {
         "#f7f3eb", "#fffdf8", "#ffffff", "#fbf7ef", "#eadfcd", "#d9c6aa", "#2d251d", "#786b5d", "#df8f32",
         "#b96516", "#fff0d6", "#3f7454", "#9a641e", "#a54135", "#b96a19", "#e8f2ec",
@@ -268,6 +269,20 @@ def test_ui_paths_come_from_the_demo_dir_and_missing_files_are_named(tmp_path):
     assert command[command.index("--browser.gatherUsageStats") + 1] == "false"
     assert command[command.index("--server.address") + 1] == "localhost"
     assert command[-1] == "--offline" and command.index("--") < command.index("--backup")
+
+
+def test_ui_lang_is_passed_through_and_unknown_codes_are_refused(tmp_path):
+    from ledger_mirror.cli import build_parser, build_ui_command, resolve_ui_paths
+
+    parse = build_parser().parse_args
+    args = parse(["ui", str(SAMPLE), "--lang", "zh-CN"])
+    paths = resolve_ui_paths(args, tmp_path)
+    command = build_ui_command(paths, tmp_path, 8501, True, None, args.lang)
+    assert command[command.index("--lang") + 1] == "zh-CN" and command.index("--") < command.index("--lang")
+    default = build_ui_command(paths, tmp_path, 8501, True, None, parse(["ui", str(SAMPLE)]).lang)
+    assert default[default.index("--lang") + 1] == "en"  # the default language is English
+    with pytest.raises(SystemExit):  # argparse refuses a language that is not listed
+        parse(["ui", str(SAMPLE), "--lang", "hu"])
 
 
 def test_ui_refuses_to_point_real_side_files_at_the_repository(tmp_path, capsys):

@@ -71,6 +71,19 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 [class*="_active"] [data-testid="stPageLink-NavLink"] *, [class*="_active"] [data-testid="stPageLink-NavLink"] p {{ color: {ACCENT_STRONG}; }}
 .lm-side-foot {{ font-size: 12px; color: {MUTED}; margin: 28px 8px 0 8px; line-height: 1.5; }}
 
+/* ---- sidebar: the language switch, two cells; the current one in the nav's active colours ---- */
+[class*="st-key-lang_switch"] {{ margin-top: 10px; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] {{ display: flex; width: 100%; border: 1px solid {BORDER}; border-radius: 12px; overflow: hidden; background: {SURFACE}; gap: 0; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] button {{
+  flex: 1 1 0; margin: 0; border: none; border-radius: 0; background: transparent; padding: 7px 0; box-shadow: none; min-height: 0;
+}}
+[class*="st-key-lang_switch"] [role="radiogroup"] button + button {{ border-left: 1px solid {BORDER}; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] button p {{ color: {MUTED}; font-size: 13.5px; font-weight: 600; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] button > div {{ width: 100%; justify-content: center; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] button:hover {{ background: {CANVAS}; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] button[aria-checked="true"], [class*="st-key-lang_switch"] [role="radiogroup"] button[aria-checked="true"]:hover {{ background: {ACCENT_SOFT}; }}
+[class*="st-key-lang_switch"] [role="radiogroup"] button[aria-checked="true"] p {{ color: {ACCENT_STRONG}; }}
+
 /* ---- page head ---- */
 .lm-page-head {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 18px; margin-bottom: 8px; border-bottom: 1px solid {BORDER}; }}
 .lm-page-eyebrow {{ font-size: 13px; color: {MUTED}; margin: 0 0 4px 0; }}
@@ -135,6 +148,9 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 [class*="st-key-card_"] [data-testid="stTextArea"] label {{ display: none; }}
 [class*="st-key-card_"] .stButton button[kind="primary"] {{ background: {ACCENT}; border: none; border-radius: 12px; color: #ffffff; font-weight: 700; padding: 8px 22px; }}
 [class*="st-key-card_"] .stButton button[kind="primary"]:hover {{ background: {ACCENT_STRONG}; }}
+/* the button's word is never cut to "…": in a narrow window the button grows past its column instead */
+[class*="st-key-card_"] .stButton button[kind="primary"] {{ min-width: max-content; white-space: nowrap; }}
+[class*="st-key-card_"] .stButton button[kind="primary"] p {{ overflow: visible; text-overflow: clip; }}
 .lm-hint {{ font-size: 12px; color: {MUTED}; margin: 0; }}
 [data-testid="stAlert"] {{ border-radius: 14px; }}
 """

@@ -50,6 +50,7 @@ EN: dict[str, str] = {
     "sidebar.title": "Zhenn&#8217;s Ledger Mirror",
     "sidebar.foot.reads": "Reads one exported backup on this machine and writes nothing.",
     "sidebar.foot.counts": "{decision_trades} decision trades · {with_words} with your own words.",
+    "sidebar.language": "Language",
     # ---- navigation (also the page titles)
     "nav.checkup": "Check-up",
     "nav.mirror": "Mirror",
@@ -235,6 +236,7 @@ ZH: dict[str, str] = {
     "sidebar.title": "Zhenn&#8217;s Ledger Mirror",
     "sidebar.foot.reads": "只读这台电脑上的一份导出备份，不写任何文件。",
     "sidebar.foot.counts": "{decision_trades} 笔决策交易 · {with_words} 笔有你自己写的话。",
+    "sidebar.language": "语言",
     # ---- navigation (also the page titles)
     "nav.checkup": "体检",
     "nav.mirror": "镜子",

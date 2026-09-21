@@ -20,7 +20,8 @@ dev = [
     "pytest>=8",
 ]
 ui = [
-    "streamlit>=1.39",
+    # 1.52: st.page_link(query_params=) keeps ?lang= across pages; 1.56: st.segmented_control(required=) for the language switch
+    "streamlit>=1.56",
 ]
 
 [project.scripts]

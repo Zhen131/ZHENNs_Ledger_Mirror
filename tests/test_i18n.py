@@ -99,3 +99,79 @@ def test_field_and_value_labels_in_english_are_the_machine_values():
     assert value_label("en", "valence", None) == "—" and value_label("en", "valence", "silent") == "—"
     assert value_label("en", "valence", float("nan")) == "—"
     assert value_label("en", "valence", "something-new") == "something-new"  # an unknown machine value is shown as it is
+
+
+# ---------------------------------------------------------------- the facts: counted first, worded per language
+
+
+def _facts_table():
+    """Six matches for valence=positive: four buys (one too recent), two sells; one silent row."""
+    import math
+
+    import pandas as pd
+
+    from ledger_mirror.mirror import mirror_table
+    from ledger_mirror.schema import NoteFields
+
+    rows = [
+        ("a", "2026-01-01", "buy", True, 0.05, 0.10, 0.20),
+        ("b", "2026-02-01", "buy", True, -0.05, -0.10, math.nan),
+        ("c", "2026-03-01", "buy", True, 0.02, 0.04, math.nan),
+        ("d", "2026-04-01", "buy", True, math.nan, math.nan, math.nan),
+        ("e", "2026-05-01", "sell", True, 0.01, 0.02, 0.03),
+        ("f", "2026-06-01", "sell", True, -0.01, -0.02, -0.03),
+        ("g", "2026-07-01", "buy", False, 0.0, 0.0, 0.0),
+    ]
+    scored = pd.DataFrame(
+        [
+            {"trade_id": i, "occurred_at": d, "asset_symbol": "BTC", "type": t, "has_words": w, "non_decision": False, "score_7d": s7, "score_30d": s30, "score_90d": s90}
+            for i, d, t, w, s7, s30, s90 in rows
+        ]
+    )
+    fields = {i: NoteFields.model_validate({"valence": "positive", "intent": "buy"}) for i, _, _, w, *_ in rows if w}
+    return mirror_table(scored, fields, {})
+
+
+def test_facts_hold_the_counts_and_the_english_lines_are_worded_from_them():
+    from ledger_mirror.look import build_facts, fact_lines, template_summary
+    from ledger_mirror.schema import NoteFields
+
+    facts = build_facts(NoteFields.model_validate({"valence": "positive"}), _facts_table())
+    assert facts.stated == {"valence": "positive"} and facts.matched_on == ["valence"] and facts.silent == 1
+    assert set(facts.by_type) == {"buy", "sell"}
+    buys, sells = facts.by_type["buy"], facts.by_type["sell"]
+    assert (buys.n, buys.too_recent) == (4, 1) and set(buys.horizons) == {7, 30, 90}
+    assert buys.horizons[7].due == 3 and buys.horizons[7].right == 2 and buys.horizons[90].due == 1
+    assert (sells.n, sells.too_recent) == (2, 0) and sells.horizons[30].worst == -0.02 and sells.horizons[30].best == 0.02
+    assert facts.lines == fact_lines(facts, "en") == fact_lines(facts)
+    assert facts.lines[2] == "Of those, 4 were buys." and facts.lines[3] == "  1 of them are too recent to score at any horizon yet."
+    assert facts.lines[4] == "  7 days later: 3 due, 2 turned out right, mean score +0.7%, worst -5.0%, best +5.0%."
+    assert facts.lines[-1] == "For comparison, 1 of your trades carry no words at all."
+    summary = template_summary(facts)
+    assert summary.startswith("You have been here 6 times before, judging by what you wrote. 7 days later: 3 due")
+    assert summary.count(" days later:") == 6 and summary.endswith("90 days later: 2 due, 1 turned out right, mean score +0.0%, worst -3.0%, best +3.0%.")
+
+
+def test_template_without_a_due_horizon_keeps_the_old_shape():
+    """Three matches, all too recent: the old code joined nothing after the head sentence and still appended a full stop."""
+    import math
+
+    import pandas as pd
+
+    from ledger_mirror.look import build_facts, template_summary
+    from ledger_mirror.mirror import mirror_table
+    from ledger_mirror.schema import NoteFields
+
+    scored = pd.DataFrame(
+        [{"trade_id": i, "occurred_at": f"2026-0{i}-01", "asset_symbol": "BTC", "type": "buy", "has_words": True, "non_decision": False, "score_7d": math.nan, "score_30d": math.nan, "score_90d": math.nan} for i in (1, 2, 3)]
+    )
+    table = mirror_table(scored, {i: NoteFields.model_validate({"valence": "negative"}) for i in (1, 2, 3)}, {})
+    facts = build_facts(NoteFields.model_validate({"valence": "negative"}), table)
+    assert facts.by_type["buy"].horizons == {} and facts.by_type["buy"].too_recent == 3
+    assert template_summary(facts) == "You have been here 3 times before, judging by what you wrote.."
+
+
+def test_disclaimer_in_english_is_the_summarizer_constant():
+    from ledger_mirror.agents.summarizer import DISCLAIMER, disclaimer
+
+    assert disclaimer("en") == DISCLAIMER == text("en", "look.disclaimer") == disclaimer()

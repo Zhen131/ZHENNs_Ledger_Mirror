@@ -429,8 +429,8 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     """Layer 3 on one typed thought. Never raises for a missing Ollama: returns a ``LookError`` instead."""
     from ..agents.client import DEFAULT_MODEL, LocalModel
     from ..agents.pipeline import ExtractionPipeline
-    from ..agents.summarizer import DISCLAIMER, Summarizer
-    from ..look import build_facts, template_summary
+    from ..agents.summarizer import Summarizer, disclaimer
+    from ..look import build_facts, fact_lines, template_summary
 
     thought = (thought or "").strip()
     if not thought:
@@ -439,18 +439,19 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     started = time.perf_counter()
     try:
         run = ExtractionPipeline(model).run(thought)
-        facts = build_facts(run.fields, table)
-        paragraph, source = Summarizer(model).run(facts.sheet(), template_summary(facts))
+        facts = build_facts(run.fields, table)  # the sheet the model reads is English whatever the interface language
+        paragraph, source = Summarizer(model).run(facts.sheet(), template_summary(facts, language), language)
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
         return LookError(text(language, "look.error.ollama_down"), detail=str(error))
     seconds = time.perf_counter() - started
-    body = paragraph[: -len(DISCLAIMER)].rstrip() if paragraph.endswith(DISCLAIMER) else paragraph
+    closing = disclaimer(language)
+    body = paragraph[: -len(closing)].rstrip() if paragraph.endswith(closing) else paragraph
     return LookResult(
         fields=run.fields,
         field_rows=field_rows(run.fields),
-        fact_lines=list(facts.lines),
+        fact_lines=fact_lines(facts, language),
         paragraph=body,
-        disclaimer=DISCLAIMER,
+        disclaimer=closing,
         source=source,
         seconds=seconds,
         matched=int(len(facts.matched)),

@@ -10,9 +10,15 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import DEFAULT_LANGUAGE, text
 from .client import LocalModel
 
 DISCLAIMER = "This is a summary of your own past records, not investment advice."
+
+
+def disclaimer(language: str = DEFAULT_LANGUAGE) -> str:
+    """The closing sentence in the interface language; in English it is ``DISCLAIMER`` (a test holds the two together)."""
+    return text(language, "look.disclaimer")
 
 SYSTEM = """You write a short mirror for a trader: a few plain sentences that restate the facts you are given about their own past decisions. Rules:
 1. Use only the numbers and words in the fact sheet. Add nothing.
@@ -40,13 +46,15 @@ class Summarizer:
     def __init__(self, model: LocalModel) -> None:
         self.model = model
 
-    def run(self, fact_sheet: str, fallback: str) -> tuple[str, str]:
-        """Returns (paragraph, source) where source is 'model' or 'template'."""
+    def run(self, fact_sheet: str, fallback: str, language: str = DEFAULT_LANGUAGE) -> tuple[str, str]:
+        """Returns (paragraph, source) where source is 'model' or 'template'.
+        ``language`` picks the closing disclaimer; the fact sheet is always English."""
         user = f"Fact sheet:\n{fact_sheet}\n\nWrite the mirror."
-        text = self.model.chat_text(self.name, SYSTEM, user, self.temperature).strip()
-        if violates(text):
-            retry = user + "\n\nYour previous draft contained advice words (" + ", ".join(violates(text)) + "). Rewrite it with facts only."
-            text = self.model.chat_text(self.name, SYSTEM, retry, 0.0).strip()
-        if violates(text) or not text:
-            return f"{fallback}\n\n{DISCLAIMER}", "template"
-        return f"{text}\n\n{DISCLAIMER}", "model"
+        draft = self.model.chat_text(self.name, SYSTEM, user, self.temperature).strip()
+        if violates(draft):
+            retry = user + "\n\nYour previous draft contained advice words (" + ", ".join(violates(draft)) + "). Rewrite it with facts only."
+            draft = self.model.chat_text(self.name, SYSTEM, retry, 0.0).strip()
+        closing = disclaimer(language)
+        if violates(draft) or not draft:
+            return f"{fallback}\n\n{closing}", "template"
+        return f"{draft}\n\n{closing}", "model"

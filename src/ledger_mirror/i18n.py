@@ -219,11 +219,12 @@ EN: dict[str, str] = {
     "template.few": "You have been here {times} before, judging by what you wrote: on {dates}. That is too few moments to average, so no score is given.",
     "template.once": "once",
     "template.times": "{n} times",
-    "template.many": "You have been here {n} times before, judging by what you wrote. {horizons}.",
+    "template.many": "You have been here {n} times before, judging by what you wrote.",
     "template.horizon": "{days} days later: {due} due, {right} turned out right, mean score {mean}, worst {worst}, best {best}",
     # ---- punctuation that differs between languages (no word in it, so the Chinese guard does not ask for a Chinese character)
-    "punct.list": ", ",
-    "punct.clause": " ",
+    "punct.list": ", ",  # between the items of a list: field=value pairs, dates
+    "punct.clause": " ",  # between the clauses of the template paragraph
+    "punct.end": ".",  # the template paragraph's full stop
 }
 
 TABLES: dict[str, dict[str, str]] = {"en": EN}

@@ -9,6 +9,7 @@ carries no Chinese character and every other language actually translated
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from string import Formatter
 
 import pytest
@@ -265,3 +266,66 @@ def test_chinese_facts_and_template_use_the_chinese_words_and_the_same_numbers()
     none = build_facts(NoteFields.model_validate({"valence": "negative"}), _facts_table())
     assert none.matched.empty and template_summary(none, "zh-CN") == "你的记录里还没有读起来像这一刻的时刻，所以暂时没有可以比较的。"
     assert fact_lines(none, "zh-CN") == ["你刚写的话，拆成格子：情绪好坏=负面", "过去的相似时刻：你的记录里没有找到。"]
+
+
+# ---------------------------------------------------------------- no user-visible English literal outside the table
+
+
+UI_FILES = ("pages.py", "components.py", "charts.py", "app.py", "data.py")
+WORDS = re.compile(r"[A-Za-z]{2,}\s+[A-Za-z]{2,}")  # two words: a sentence, not a name
+KEY_SHAPED = re.compile(r"^[a-z0-9_]+(\.[A-Za-z0-9_]+)+$")
+HTML_TAG = re.compile(r"</?[a-z]+[\s>/]")  # a piece of markup, even when it does not start with "<"
+MARKUP = ("lm-", "data-testid", "st-key", "{{")
+# Literals that may stay in ui/ — each one with the reason it is not a sentence the pages show. Keep this list short.
+ALLOWED_LITERALS: dict[str, str] = {
+    "small sample": "data.STATUS_SMALL, a machine value matched against checkup.py's note; the page shows status.small",
+    "not computable": "data.STATUS_NONE, a machine value; the page shows status.none",
+    "with words": "the label mirror.silence_statistics puts in its `spoke` column; a machine value the counts are read by",
+    "note: no extracted fields at ": "the command line's note when `extract` has not run; printed by `mirror` and `look`, never by a page",
+    "; run `extract` first for the fields to appear": "the second half of that note",
+    "forbidden column ": "an assertion message for developers",
+    "ledger-mirror ui": "argparse's program name, seen only on the command line",
+}
+
+
+def ui_literals(name: str) -> list[tuple[int, str]]:
+    """Every string constant (and every constant part of an f-string) in the file, docstrings left out."""
+    import ast
+
+    from ledger_mirror import ui
+
+    tree = ast.parse((Path(ui.__file__).parent / name).read_text(encoding="utf-8"))
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            first = node.body[0] if node.body else None
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                docstrings.add(id(first.value))
+    return [
+        (node.lineno, node.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+    ]
+
+
+def looks_like_a_sentence(literal: str) -> bool:
+    if literal.startswith("<") or literal.startswith("-") or KEY_SHAPED.match(literal) or any(mark in literal for mark in MARKUP):
+        return False
+    if HTML_TAG.search(literal):
+        return False
+    return bool(WORDS.search(literal) or HAN.search(literal))
+
+
+def test_no_user_visible_english_literal_lives_outside_the_table():
+    offenders, seen = [], set()
+    for name in UI_FILES:
+        for line, literal in ui_literals(name):
+            if not looks_like_a_sentence(literal):
+                continue
+            if literal in ALLOWED_LITERALS:
+                seen.add(literal)
+            else:
+                offenders.append(f"{name}:{line}: {literal!r}")
+    assert not offenders, "sentences outside the i18n table:\n" + "\n".join(offenders)
+    assert len(ALLOWED_LITERALS) <= 10
+    assert seen == set(ALLOWED_LITERALS), f"allowed literals no longer in ui/: {set(ALLOWED_LITERALS) - seen}"

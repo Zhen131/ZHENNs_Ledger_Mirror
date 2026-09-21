@@ -192,3 +192,18 @@ def test_run_look_returns_fields_facts_and_a_paragraph_without_advice(demo, monk
     assert result.disclaimer == DISCLAIMER and not result.paragraph.endswith(DISCLAIMER)
     assert violates(result.disclaimer) == ["advice"]
     assert result.source == "model" and result.seconds >= 0
+
+
+def test_theme_css_keeps_the_ledger_palette_and_the_card_class():
+    from ledger_mirror.ui import theme
+
+    assert "#f7f3eb" in theme.CSS and "#df8f32" in theme.CSS and ".lm-card" in theme.CSS
+    for name in ("header[data-testid=\"stHeader\"]", "#MainMenu", "footer"):
+        assert name in theme.CSS  # Streamlit's own chrome stays hidden
+    palette = {
+        "#f7f3eb", "#fffdf8", "#ffffff", "#fbf7ef", "#eadfcd", "#d9c6aa", "#2d251d", "#786b5d", "#df8f32",
+        "#b96516", "#fff0d6", "#3f7454", "#9a641e", "#a54135", "#b96a19", "#e8f2ec",
+    }
+    used = {m.lower() for m in re.findall(r"#[0-9a-fA-F]{6}\b", theme.CSS)}
+    assert used <= palette  # no invented colour
+    assert theme.STREAMLIT_THEME["theme.primaryColor"] == "#df8f32" and theme.STREAMLIT_THEME["browser.gatherUsageStats"] == "false"

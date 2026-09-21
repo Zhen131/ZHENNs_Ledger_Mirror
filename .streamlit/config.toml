@@ -1,0 +1,20 @@
+# The demo UI's theme: the ledger's own palette (src/app/globals.css of the
+# ledger). `ledger-mirror ui` passes the same values on the command line, so
+# the look does not depend on the working directory.
+
+[theme]
+primaryColor = "#df8f32"
+backgroundColor = "#f7f3eb"
+secondaryBackgroundColor = "#fffdf8"
+textColor = "#2d251d"
+font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#fffdf8"
+
+[server]
+headless = true
+
+[browser]
+# Nothing leaves this machine: no usage statistics either.
+gatherUsageStats = false

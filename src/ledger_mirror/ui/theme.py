@@ -1,0 +1,137 @@
+"""The demo's look: the ledger's palette and cards, as one CSS string.
+
+Every colour comes from the ledger's ``globals.css`` (canvas #f7f3eb, shell
+#fffdf8, surface #ffffff, border #eadfcd, strong border #d9c6aa, ink
+#2d251d, muted #786b5d, accent #df8f32, strong accent #b96516, soft accent
+#fff0d6, success #3f7454, warning #9a641e, danger #a54135) — nothing is
+invented here. ``app.py`` injects ``CSS`` once with ``st.html``.
+"""
+
+from __future__ import annotations
+
+CANVAS = "#f7f3eb"
+SHELL = "#fffdf8"
+SURFACE = "#ffffff"
+BORDER = "#eadfcd"
+BORDER_STRONG = "#d9c6aa"
+INK = "#2d251d"
+MUTED = "#786b5d"
+ACCENT = "#df8f32"
+ACCENT_STRONG = "#b96516"
+ACCENT_SOFT = "#fff0d6"
+SUCCESS = "#3f7454"
+SUCCESS_SOFT = "#e8f2ec"
+WARNING = "#9a641e"
+DANGER = "#a54135"
+SHADOW_SOFT = "0 8px 24px rgba(85, 59, 30, 0.07)"
+FONT_STACK = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif'
+MONO_STACK = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+
+# Streamlit theme values handed to `streamlit run` on the command line (the
+# same as .streamlit/config.toml, for when the working directory is elsewhere).
+STREAMLIT_THEME = {
+    "theme.primaryColor": ACCENT,
+    "theme.backgroundColor": CANVAS,
+    "theme.secondaryBackgroundColor": SHELL,
+    "theme.textColor": INK,
+    "theme.font": "sans serif",
+    "theme.sidebar.backgroundColor": SHELL,
+    "browser.gatherUsageStats": "false",
+    "server.headless": "true",
+}
+
+CSS = f"""
+/* ---- Streamlit's own chrome: top bar, hamburger menu, footer, deploy button ---- */
+header[data-testid="stHeader"], #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"],
+[data-testid="stStatusWidget"], [data-testid="stAppDeployButton"], .stDeployButton, [data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebarCollapsedControl"] {{ display: none !important; }}
+
+/* ---- canvas, font, sidebar ---- */
+html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
+.stApp, .stApp *:not([class*="material"]):not(code):not(pre):not(.lm-mono):not(.lm-mono *) {{ font-family: {FONT_STACK}; }}
+[data-testid="stMainBlockContainer"], .block-container {{ padding: 28px 40px 64px 40px; max-width: 1480px; }}
+[data-testid="stSidebar"] {{ background: {SHELL}; border-right: 1px solid {BORDER}; }}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{ background: {SHELL}; }}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ padding: 30px 20px 24px 20px; }}
+[data-testid="stSidebar"][aria-expanded="true"] {{ width: 268px !important; min-width: 268px !important; }}
+
+/* ---- sidebar: eyebrow, title, the three entries ---- */
+.lm-side-eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: {ACCENT_STRONG}; margin: 0 0 6px 8px; }}
+.lm-side-title {{ font-size: 20px; font-weight: 700; color: {INK}; margin: 0 0 26px 8px; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border-radius: 14px;
+  color: {MUTED}; font-size: 15px; font-weight: 600; text-decoration: none; background: transparent; margin: 2px 0;
+}}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] * {{ color: {MUTED}; font-weight: 600; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover {{ background: {CANVAS}; }}
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"],
+[data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"] * {{ background: {ACCENT_SOFT}; color: {ACCENT_STRONG}; }}
+.lm-side-foot {{ font-size: 12px; color: {MUTED}; margin: 28px 8px 0 8px; line-height: 1.5; }}
+
+/* ---- page head ---- */
+.lm-page-head {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 18px; margin-bottom: 8px; border-bottom: 1px solid {BORDER}; }}
+.lm-page-eyebrow {{ font-size: 13px; color: {MUTED}; margin: 0 0 4px 0; }}
+.lm-page-title {{ font-size: 24px; font-weight: 700; color: {INK}; margin: 0; line-height: 1.2; }}
+.lm-page-status {{ font-size: 13px; color: {SUCCESS}; white-space: nowrap; }}
+.lm-eyebrow {{ font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: {ACCENT_STRONG}; }}
+
+/* ---- cards ---- */
+.lm-card, [class*="st-key-card_"] {{
+  background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 20px; padding: 20px 24px; box-shadow: {SHADOW_SOFT};
+}}
+[class*="st-key-card_"] {{ padding: 22px 26px 24px 26px; }}
+.lm-card-title {{ font-size: 18px; font-weight: 700; color: {INK}; margin: 0; }}
+.lm-card-sub {{ font-size: 13px; color: {MUTED}; margin: 4px 0 0 0; line-height: 1.5; }}
+.lm-card-foot {{ font-size: 12px; color: {MUTED}; margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }}
+.lm-grid {{ display: grid; gap: 16px; }}
+.lm-grid-3 {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+.lm-grid-2 {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+@media (max-width: 1100px) {{ .lm-grid-3 {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+@media (max-width: 720px) {{ .lm-grid-3, .lm-grid-2 {{ grid-template-columns: minmax(0, 1fr); }} }}
+
+/* ---- metric cards ---- */
+.lm-metric .lm-metric-label {{ font-size: 13px; color: {MUTED}; }}
+.lm-metric .lm-metric-value {{ font-size: 24px; font-weight: 600; color: {INK}; font-variant-numeric: tabular-nums; margin-top: 8px; line-height: 1.2; }}
+.lm-metric .lm-metric-sub {{ font-size: 12px; color: {MUTED}; margin-top: 6px; }}
+.lm-metric-value.lm-small {{ font-size: 20px; }}
+
+/* ---- pills and status dots ---- */
+.lm-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }}
+.lm-pill-buy {{ color: {SUCCESS}; background: {SUCCESS_SOFT}; }}
+.lm-pill-sell {{ color: {WARNING}; background: {ACCENT_SOFT}; }}
+.lm-pill-src {{ color: {MUTED}; background: {CANVAS}; }}
+.lm-dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }}
+.lm-dot-ok {{ background: {SUCCESS}; }}
+.lm-dot-small {{ background: {ACCENT}; }}
+.lm-dot-none {{ background: {BORDER_STRONG}; }}
+
+/* ---- accent card (the paragraph on page 3) ---- */
+.lm-accent-card {{ background: {ACCENT_SOFT}; border: 1px solid {BORDER}; border-radius: 20px; padding: 22px 26px; }}
+.lm-accent-card p {{ font-size: 16px; line-height: 1.6; color: {INK}; margin: 0 0 12px 0; }}
+.lm-accent-card .lm-disclaimer {{ font-size: 13px; color: {MUTED}; margin: 0; }}
+.lm-accent-card .lm-byline {{ font-size: 12px; color: {MUTED}; margin: 4px 0 0 0; }}
+
+/* ---- text colours, mono block ---- */
+.lm-pos {{ color: {SUCCESS}; }}
+.lm-neg {{ color: {DANGER}; }}
+.lm-muted {{ color: {MUTED}; }}
+.lm-mono {{ font-family: {MONO_STACK}; font-size: 13px; line-height: 1.6; color: {MUTED}; white-space: pre-wrap; margin: 0; }}
+
+/* ---- tables ---- */
+.lm-table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+.lm-table th {{ text-align: left; font-size: 12px; font-weight: 600; color: {MUTED}; padding: 8px 10px; border-bottom: 1px solid {BORDER}; white-space: nowrap; }}
+.lm-table td {{ padding: 12px 10px; border-bottom: 1px solid {BORDER}; vertical-align: top; color: {INK}; }}
+.lm-table tr:last-child td {{ border-bottom: none; }}
+.lm-table td.lm-num, .lm-table th.lm-num {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+.lm-table td.lm-words {{ min-width: 260px; line-height: 1.55; }}
+.lm-table td.lm-field {{ color: {MUTED}; white-space: nowrap; }}
+.lm-table td.lm-date {{ white-space: nowrap; font-variant-numeric: tabular-nums; }}
+
+/* ---- Streamlit widgets inside cards ---- */
+[class*="st-key-card_"] [data-testid="stTextArea"] textarea {{ background: {SHELL}; border: 1px solid {BORDER}; border-radius: 14px; color: {INK}; font-size: 15px; }}
+[class*="st-key-card_"] [data-testid="stTextArea"] label {{ display: none; }}
+[class*="st-key-card_"] .stButton button[kind="primary"] {{ background: {ACCENT}; border: none; border-radius: 12px; color: #ffffff; font-weight: 700; padding: 8px 22px; }}
+[class*="st-key-card_"] .stButton button[kind="primary"]:hover {{ background: {ACCENT_STRONG}; }}
+.lm-hint {{ font-size: 12px; color: {MUTED}; margin-top: 10px; }}
+[data-testid="stAlert"] {{ border-radius: 14px; }}
+"""

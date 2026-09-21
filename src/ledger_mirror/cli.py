@@ -159,16 +159,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command in ("mirror", "look"):
-        from .mirror import chart_quadrants, chart_timeline, group_scores, load_fields, mirror_table, quadrant_groups, silence_statistics, spoken
-        from .recall import load_notes_sources
+        from .mirror import chart_quadrants, chart_timeline, group_scores, quadrant_groups, silence_statistics, spoken
+        from .ui.data import prepare_table
 
         fields_path = Path(args.fields) if args.fields else data_dir / "notes_fields.jsonl"
-        fields_by_id = load_fields(fields_path) if fields_path.exists() else {}
-        if not fields_by_id:
-            print(f"note: no extracted fields at {fields_path}; run `extract` first for the fields to appear")
-        notes = load_notes_sources(args.notes)
-        scored = score_trades(trades, store, markets)
-        table = mirror_table(scored, fields_by_id, notes)
+        bundle = prepare_table(trades, store, markets, fields_path=fields_path, notes_path=args.notes)
+        if bundle.fields_note:
+            print(bundle.fields_note)
+        table = bundle.table
         pd.set_option("display.width", 200)
 
         if args.command == "mirror":

@@ -498,7 +498,8 @@ def compute_checkup(
     }
 
 
-def _fmt(value: Any) -> str:
+def fmt_value(value: Any) -> str:
+    """How a reading is printed everywhere: three decimals with a sign, a dash for None."""
     if value is None:
         return "—"
     if isinstance(value, float):
@@ -510,43 +511,43 @@ def checkup_report(indicators: dict[str, Indicator]) -> str:
     """Screen 1: one block per indicator, ratios and counts only."""
     lines = []
     a1 = indicators["A1"]
-    lines.append(f"A1 {a1.name}: {_fmt(a1.value)}  (PGR {_fmt(a1.details['pgr'])}, PLR {_fmt(a1.details['plr'])})  n={a1.n} sale days  [{a1.reference}] {a1.note}")
+    lines.append(f"A1 {a1.name}: {fmt_value(a1.value)}  (PGR {fmt_value(a1.details['pgr'])}, PLR {fmt_value(a1.details['plr'])})  n={a1.n} sale days  [{a1.reference}] {a1.note}")
     a2 = indicators["A2"]
     lines.append(
-        f"A2 {a2.name}: month-end definition {_fmt(a2.value['month_end'])}, Barber-Odean definition {_fmt(a2.value['barber_odean'])}  "
+        f"A2 {a2.name}: month-end definition {fmt_value(a2.value['month_end'])}, Barber-Odean definition {fmt_value(a2.value['barber_odean'])}  "
         f"n={a2.n} months  [{a2.reference}] {a2.note}"
     )
     for row in a2.details:
         lines.append(
-            f"     {row['month']}: month-end {_fmt(row['turnover_month_end'])}  barber-odean {_fmt(row['turnover_barber_odean'])}  "
+            f"     {row['month']}: month-end {fmt_value(row['turnover_month_end'])}  barber-odean {fmt_value(row['turnover_barber_odean'])}  "
             f"trades {row['trades']} (decisions {row['decision_trades']}){'  unfinished' if row['unfinished'] else ''}"
         )
     a3 = indicators["A3"]
     if a3.value:
         lines.append(
             f"A3 {a3.name}: {a3.value['share_in_top_10pct']:.1%} of decision buys fell in the asset's top 10% of 24-hour moves (baseline {a3.value['baseline']:.0%}); "
-            f"mean 30-day score of those {_fmt(a3.value['mean_score_30d_top'])} vs the rest {_fmt(a3.value['mean_score_30d_rest'])}  "
+            f"mean 30-day score of those {fmt_value(a3.value['mean_score_30d_top'])} vs the rest {fmt_value(a3.value['mean_score_30d_rest'])}  "
             f"n={a3.n} buys  [{a3.reference}] {a3.note}"
         )
     else:
         lines.append(f"A3 {a3.name}: not computable  [{a3.reference}] {a3.note}")
     a4 = indicators["A4"]
     lines.append(
-        f"A4 {a4.name}: next buy as a share of holdings — after a loss {_fmt(a4.value['after_loss'])} (n={a4.details['n_after_loss']}), "
-        f"after a gain {_fmt(a4.value['after_gain'])} (n={a4.details['n_after_gain']})  [{a4.reference}] {a4.note}"
+        f"A4 {a4.name}: next buy as a share of holdings — after a loss {fmt_value(a4.value['after_loss'])} (n={a4.details['n_after_loss']}), "
+        f"after a gain {fmt_value(a4.value['after_gain'])} (n={a4.details['n_after_gain']})  [{a4.reference}] {a4.note}"
     )
     a5 = indicators["A5"]
     lines.append(
-        f"A5 {a5.name}: sold the best or worst position {_fmt(a5.value['share_extreme'])} of the time vs baseline {_fmt(a5.value['baseline'])}  "
+        f"A5 {a5.name}: sold the best or worst position {fmt_value(a5.value['share_extreme'])} of the time vs baseline {fmt_value(a5.value['baseline'])}  "
         f"n={a5.n} sells  [{a5.reference}] {a5.note}"
     )
     a6 = indicators["A6"]
     v, d = a6.value, a6.details
     lines.append(
-        f"A6 {a6.name}: any sale — bought back after a gain {_fmt(v['any_sale']['after_gain'])} (n={d['any_sale']['n_gain']}), "
-        f"after a loss {_fmt(v['any_sale']['after_loss'])} (n={d['any_sale']['n_loss']}); "
-        f"liquidations — after a gain {_fmt(v['liquidation']['after_gain'])} (n={d['liquidation']['n_gain']}), "
-        f"after a loss {_fmt(v['liquidation']['after_loss'])} (n={d['liquidation']['n_loss']})  [{a6.reference}] {a6.note}"
+        f"A6 {a6.name}: any sale — bought back after a gain {fmt_value(v['any_sale']['after_gain'])} (n={d['any_sale']['n_gain']}), "
+        f"after a loss {fmt_value(v['any_sale']['after_loss'])} (n={d['any_sale']['n_loss']}); "
+        f"liquidations — after a gain {fmt_value(v['liquidation']['after_gain'])} (n={d['liquidation']['n_gain']}), "
+        f"after a loss {fmt_value(v['liquidation']['after_loss'])} (n={d['liquidation']['n_loss']})  [{a6.reference}] {a6.note}"
     )
     return "\n".join(lines)
 

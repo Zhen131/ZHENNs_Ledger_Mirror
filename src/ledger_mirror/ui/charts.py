@@ -1,10 +1,12 @@
-"""The two Altair charts, in the ledger's colours. Imported by the pages only."""
+"""The two Altair charts, in the ledger's colours. Imported by the pages only.
+Axis titles and tooltip titles come from the i18n table."""
 
 from __future__ import annotations
 
 import altair as alt
 import pandas as pd
 
+from ..i18n import DEFAULT_LANGUAGE, translator
 from .theme import ACCENT, BORDER, BORDER_STRONG, MUTED, SURFACE
 
 AXIS = dict(labelColor=MUTED, titleColor=MUTED, gridColor=BORDER, gridOpacity=0.6, domainColor=BORDER, tickColor=BORDER, labelFontSize=11, titleFontSize=11)
@@ -18,38 +20,40 @@ def _finish(chart: alt.Chart, height: int) -> alt.Chart:
     )
 
 
-def turnover_line(months: list[dict]) -> alt.Chart:
+def turnover_line(months: list[dict], language: str = DEFAULT_LANGUAGE) -> alt.Chart:
     """A2 month by month (Barber & Odean definition), an orange line."""
+    t = translator(language)
     frame = pd.DataFrame(months) if months else pd.DataFrame(columns=["month", "turnover_barber_odean", "turnover_month_end", "unfinished"])
     frame = frame.dropna(subset=["turnover_barber_odean"]).copy()
     frame["when"] = pd.to_datetime(frame["month"] + "-01")
     base = alt.Chart(frame).encode(
         x=alt.X("when:T", axis=alt.Axis(format="%Y-%m", title=None, grid=False, labelAngle=0, tickCount={"interval": "month", "step": 3}, labelOverlap="greedy")),
-        y=alt.Y("turnover_barber_odean:Q", axis=alt.Axis(title="turnover per month", format=".2f")),
+        y=alt.Y("turnover_barber_odean:Q", axis=alt.Axis(title=t("chart.turnover.axis"), format=".2f")),
     )
     line = base.mark_line(color=ACCENT, strokeWidth=2, interpolate="monotone")
     points = base.mark_point(color=ACCENT, filled=True, size=36).encode(
-        tooltip=[alt.Tooltip("month:N", title="month"), alt.Tooltip("turnover_barber_odean:Q", title="Barber & Odean", format=".3f"),
-                 alt.Tooltip("turnover_month_end:Q", title="month-end", format=".3f")]
+        tooltip=[alt.Tooltip("month:N", title=t("chart.turnover.month")), alt.Tooltip("turnover_barber_odean:Q", title=t("chart.turnover.barber_odean"), format=".3f"),
+                 alt.Tooltip("turnover_month_end:Q", title=t("chart.turnover.month_end"), format=".3f")]
     )
     return _finish(line + points, 230)
 
 
-def quadrant_bars(frame: pd.DataFrame) -> alt.Chart:
+def quadrant_bars(frame: pd.DataFrame, language: str = DEFAULT_LANGUAGE) -> alt.Chart:
     """Page 2's chart: mean 30-day score per valence × arousal quadrant; fewer than three trades drawn hollow."""
+    t = translator(language)
     data = frame.copy()
     data["pct"] = (data["mean_score"] * 100).fillna(0.0)
-    data["count"] = data["n"].map(lambda n: f"n = {n}")
+    data["count"] = data["n"].map(lambda n: t("chart.quadrants.count", n=n))
     order = list(data["label"])
     bars = (
         alt.Chart(data)
         .mark_bar(cornerRadiusEnd=6, strokeWidth=1.5, size=26)
         .encode(
             y=alt.Y("label:N", sort=order, axis=alt.Axis(title=None, labelLimit=260, labelPadding=8)),
-            x=alt.X("pct:Q", axis=alt.Axis(title="mean 30-day score (%)", format="+.0f", tickCount=6)),
+            x=alt.X("pct:Q", axis=alt.Axis(title=t("chart.quadrants.axis"), format="+.0f", tickCount=6)),
             fill=alt.condition(alt.datum.hollow, alt.value("transparent"), alt.value(ACCENT)),
             stroke=alt.value(ACCENT),
-            tooltip=[alt.Tooltip("label:N", title="quadrant"), alt.Tooltip("n:Q", title="trades"), alt.Tooltip("pct:Q", title="mean 30-day score (%)", format="+.1f")],
+            tooltip=[alt.Tooltip("label:N", title=t("chart.quadrants.quadrant")), alt.Tooltip("n:Q", title=t("chart.quadrants.trades")), alt.Tooltip("pct:Q", title=t("chart.quadrants.axis"), format="+.1f")],
         )
     )
     # the count sits just past the end of its bar: to the right of a positive bar, to the left of a negative one

@@ -88,6 +88,14 @@ def test_checkup_cards_are_six_with_three_statuses_and_the_report_numbers(demo):
         assert card["reference"]
 
 
+def test_card_names_come_from_the_table_and_equal_the_indicator_names(demo):
+    """The six names on the cards are the table's; on the sample they equal what checkup.py calls the indicators."""
+    from ledger_mirror.i18n import text
+
+    for card in checkup_cards(demo.indicators):
+        assert card["name"] == text("en", f"indicator.{card['key']}.name") == demo.indicators[card["key"]].name
+
+
 def test_status_follows_the_indicator_not_the_verdict(demo):
     """A4 with both sides under five is not computable; A1 with few sale days is a small sample."""
     cards = {c["key"]: c for c in checkup_cards(demo.indicators)}
@@ -120,6 +128,9 @@ def test_mirror_rows_have_no_forbidden_column_and_one_row_per_trade_with_words(d
     eight = mirror_rows(demo.table, demo.notes, all_fields=True)
     assert set(eight.columns) - set(rows.columns) == {"expectation", "horizon", "certainty", "self_control"}
     assert set(ALL_FIELDS) <= set(eight.columns)
+    # the machine values next to the labels: the pills and the guards read these, never the words
+    assert set(rows["type"]) <= {"buy", "sell"} and set(rows["source_key"]) == {"at_the_time"}
+    assert ((rows["type"] == "buy") == (rows["side"] == "Buy")).all()
 
 
 def test_quadrant_frame_has_four_rows_and_hollow_means_under_three(demo):

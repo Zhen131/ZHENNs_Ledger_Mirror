@@ -7,8 +7,13 @@ same fixture as ``test_ui_data.py`` and compares the result with the file
 committed before any string moved. The file is generated once
 (``UPDATE_GOLDEN=1 pytest tests/test_english_golden.py``) and never updated.
 
-No Streamlit here: the sentences that live in ``pages.py`` (which imports
-streamlit) are copied into this test verbatim.
+The first version of this test (``git show 13d3542:tests/test_english_golden.py``)
+copied the sentences that lived in ``pages.py`` verbatim; since the pages read
+the table, the same pieces are rendered through the table's functions, in the
+interface language ``render_pages`` is asked for. ``render_pages(demo, "zh-CN")``
+is what the leak and number guards in ``test_i18n.py`` compare against.
+
+No Streamlit here.
 """
 
 from __future__ import annotations
@@ -22,11 +27,11 @@ from pathlib import Path
 import pytest
 
 from ledger_mirror.agents.summarizer import DISCLAIMER
+from ledger_mirror.i18n import text
 from ledger_mirror.look import build_facts, template_summary
 from ledger_mirror.schema import NoteFields
 from ledger_mirror.ui import charts, components
 from ledger_mirror.ui.data import (
-    OLLAMA_DOWN,
     checkup_cards,
     checkup_details,
     field_rows,
@@ -53,99 +58,53 @@ def chart_titles(chart) -> list[str]:
     return sorted(set(re.findall(r'"title": "([^"]*)"', json.dumps(chart.to_dict()))))
 
 
-def render_english(demo) -> str:
-    """Every sentence the three pages show, in a fixed order, one ``### name`` heading per piece."""
+def render_pages(demo, language: str) -> list[tuple[str, str]]:
+    """Every sentence the three pages show, in a fixed order: (name, rendered piece)."""
+    t = lambda key, **values: text(language, key, **values)  # noqa: E731
     counts = headline_counts(demo)
     details = checkup_details(demo.indicators)
     with_words = int((demo.table["source"] != "silent").sum())
-    frame = quadrant_frame(demo.table)
+    frame = quadrant_frame(demo.table, language=language)
     parts: list[tuple[str, str]] = []
 
     # 1. sidebar
-    parts.append(("sidebar_head", components.sidebar_head()))
-    parts.append(("sidebar_foot", components.sidebar_foot(len(demo.table), with_words)))
+    parts.append(("sidebar_head", components.sidebar_head(language)))
+    parts.append(("sidebar_foot", components.sidebar_foot(len(demo.table), with_words, language)))
 
     # 2. the three page heads
-    parts.append(("page_head.checkup", components.page_head("Check-up")))
-    parts.append(("page_head.mirror", components.page_head("Mirror")))
-    parts.append(("page_head.look", components.page_head("Look before you leap")))
+    parts.append(("page_head.checkup", components.page_head(t("nav.checkup"), language)))
+    parts.append(("page_head.mirror", components.page_head(t("nav.mirror"), language)))
+    parts.append(("page_head.look", components.page_head(t("nav.look"), language)))
 
-    # 3. page 1: the three metric cards on top (the tuples as pages.page_checkup wrote them)
-    parts.append(
-        (
-            "checkup.headline",
-            components.metric_grid(
-                [
-                    ("Decision trades", counts["decision_trades"], "trades that were your own decisions"),
-                    ("Trades with words", counts["with_words"], "carry a sentence you wrote"),
-                    ("Months covered", counts["months"], "first trade to the latest one"),
-                ]
-            ),
-        )
-    )
+    # 3. page 1: the three metric cards on top
+    parts.append(("checkup.headline", components.metric_grid(components.checkup_headline_items(counts, language))))
 
     # 4. page 1: the six cards, the Details card
-    parts.append(("checkup.indicator_grid", components.indicator_grid(checkup_cards(demo.indicators))))
-    parts.append(("checkup.details_side", components.details_side(details)))
-    parts.append(
-        (
-            "checkup.details_head",
-            components.card_head("Details", "Monthly turnover month by month (Barber & Odean definition, the orange line), A6 in the liquidation definition, and the four counts behind A1."),
-        )
-    )
+    parts.append(("checkup.indicator_grid", components.indicator_grid(checkup_cards(demo.indicators, language), language)))
+    parts.append(("checkup.details_side", components.details_side(details, language)))
+    parts.append(("checkup.details_head", components.card_head_for("checkup.details", language)))
 
     # 5. page 2: the three metric cards on top, the two card heads, the toggle
-    parts.append(
-        (
-            "mirror.headline",
-            components.metric_grid(
-                [
-                    ("With words", counts["with_words"], "decision trades with a sentence of yours"),
-                    ("Silent", counts["silent"], "decision trades without one"),
-                    (
-                        "Mean 30-day score, with words vs silent",
-                        f"{components.percent(counts['mean_30d_with_words'])} · {components.percent(counts['mean_30d_silent'])}",
-                        f"over {counts['due_30d_with_words']} and {counts['due_30d_silent']} trades whose 30 days have passed",
-                    ),
-                ]
-            ),
-        )
-    )
-    parts.append(
-        (
-            "mirror.table_head",
-            components.card_head(
-                "What you said, what you did, what happened next",
-                "Every decision trade that carries your own words, oldest first. A score is the price move 7, 30 and 90 days later, positive when the decision turned out right.",
-            ),
-        )
-    )
-    parts.append(("mirror.toggle", "Show all eight fields"))
-    parts.append(
-        (
-            "mirror.quadrants_head",
-            components.card_head(
-                "How you felt vs what happened",
-                f"Mean 30-day score by how you felt when you wrote; hollow = fewer than 3 trades. Not shown: {frame.attrs.get('excluded', 0)} trades with words whose feeling was neutral or unstated.",
-            ),
-        )
-    )
+    parts.append(("mirror.headline", components.metric_grid(components.mirror_headline_items(counts, language))))
+    parts.append(("mirror.table_head", components.card_head_for("mirror.table", language)))
+    parts.append(("mirror.toggle", t("mirror.toggle")))
+    parts.append(("mirror.quadrants_head", components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0))))
 
     # 6. page 2: the table, four and eight fields; the four quadrant labels
-    parts.append(("mirror.table", components.mirror_table_html(mirror_rows(demo.table, demo.notes))))
-    parts.append(("mirror.table.all_fields", components.mirror_table_html(mirror_rows(demo.table, demo.notes, all_fields=True), all_fields=True)))
+    parts.append(("mirror.table", components.mirror_table_html(mirror_rows(demo.table, demo.notes, language=language), language=language)))
+    parts.append(("mirror.table.all_fields", components.mirror_table_html(mirror_rows(demo.table, demo.notes, all_fields=True, language=language), all_fields=True, language=language)))
     parts.append(("mirror.quadrant_labels", "\n".join(frame["label"])))
 
     # 7. page 3: the input card, the button, the hint, the spinner, the two result cards, the fields table, the accent card
-    parts.append(("look.input_head", components.card_head("What are you thinking right now?", "Write it the way you would write it in the ledger. Nothing you type is saved.")))
-    parts.append(("look.text_area_label", "What are you thinking right now?"))
-    parts.append(("look.button", "Look"))
-    parts.append(("look.hint", "about 30–60 seconds on this machine"))
-    parts.append(("look.spinner", "Reading your words, then your records…"))
-    parts.append(("look.fields_head", components.card_head("In fields", "What your sentence states, field by field; a field the sentence does not state stays unstated.")))
-    parts.append(("look.facts_head", components.card_head("Facts from your records", "Counted from the trades that match the stated fields. Fewer than three matches give dates only.")))
-    parts.append(("look.field_rows", components.field_rows_html(field_rows(NoteFields.model_validate({"valence": "positive", "intent": "buy"})))))
-    parts.append(("look.accent_card", components.accent_card("p", DISCLAIMER, "Written by model · 42 s")))
+    parts.append(("look.input_head", components.card_head_for("look.input", language)))
+    parts.append(("look.text_area_label", t("look.input.title")))
+    parts.append(("look.button", t("look.button")))
+    parts.append(("look.hint", t("look.hint")))
+    parts.append(("look.spinner", t("look.spinner")))
+    parts.append(("look.fields_head", components.card_head_for("look.fields", language)))
+    parts.append(("look.facts_head", components.card_head_for("look.facts", language)))
+    parts.append(("look.field_rows", components.field_rows_html(field_rows(NoteFields.model_validate({"valence": "positive", "intent": "buy"})), language)))
+    parts.append(("look.accent_card", components.accent_card("p", t("look.disclaimer"), components.look_byline("model", 42.0, language))))
 
     # 8. the fact sheet and the template in the three cases: three or more matches, one match, none
     for name, stated in (("many", {"valence": "positive"}), ("one", {"valence": "negative", "arousal": "calm"}), ("none", {"valence": "neutral"})):
@@ -154,22 +113,27 @@ def render_english(demo) -> str:
         parts.append((f"template.{name}", template_summary(facts)))
 
     # 9. the two error sentences
-    parts.append(("look.error.empty", run_look("   ", demo.table).message))
-    parts.append(("look.error.ollama_down", OLLAMA_DOWN))
+    parts.append(("look.error.empty", run_look("   ", demo.table, language=language).message))
+    parts.append(("look.error.ollama_down", t("look.error.ollama_down")))
 
     # 10. the words in the two charts: axis titles and tooltip titles
-    parts.append(("chart.turnover", "\n".join(chart_titles(charts.turnover_line(details["a2_months"])))))
-    parts.append(("chart.quadrants", "\n".join(chart_titles(charts.quadrant_bars(frame)))))
+    parts.append(("chart.turnover", "\n".join(chart_titles(charts.turnover_line(details["a2_months"], language)))))
+    parts.append(("chart.quadrants", "\n".join(chart_titles(charts.quadrant_bars(frame, language)))))
 
-    # 11. app.py: the three navigation titles and the loading sentence (copied verbatim; app.py imports streamlit)
-    parts.append(("nav", "Check-up\nMirror\nLook before you leap"))
-    parts.append(("app.loading", "Reading the ledger…"))
+    # 11. app.py: the three navigation titles and the loading sentence
+    parts.append(("nav", "\n".join(t(f"nav.{page}") for page in ("checkup", "mirror", "look"))))
+    parts.append(("app.loading", t("app.loading")))
+    return parts
 
-    return "".join(f"### {name}\n{body}\n" for name, body in parts)
+
+def render_english(demo) -> str:
+    """The pieces in English, one ``### name`` heading each — the golden file's format."""
+    return "".join(f"### {name}\n{body}\n" for name, body in render_pages(demo, "en"))
 
 
 def test_english_rendering_is_byte_identical_to_the_golden_snapshot(demo):
     rendered = render_english(demo)
+    assert DISCLAIMER in rendered and DISCLAIMER == text("en", "look.disclaimer")
     if os.environ.get("UPDATE_GOLDEN") == "1":
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(rendered, encoding="utf-8")

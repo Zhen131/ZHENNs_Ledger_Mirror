@@ -36,6 +36,7 @@ NATIVE_NAMES: dict[str, str] = {"en": "English", "zh-CN": "中文"}
 # Keys whose value is deliberately the same in every language, with the reason. Kept short on purpose.
 SAME_IN_EVERY_LANGUAGE: dict[str, str] = {
     "sidebar.title": "the product's name",
+    "app.title": "the product's name again, as the browser tab shows it (a plain apostrophe, no HTML entity)",
     "chart.quadrants.count": "the statistician's n = 3 reads the same in every language (05A D-6)",
 }
 
@@ -57,6 +58,7 @@ EN: dict[str, str] = {
     "page.eyebrow": "Encrypted ledger, mirrored locally",
     "page.status": "Nothing leaves this machine",
     # ---- app
+    "app.title": "Zhenn's Ledger Mirror",
     "app.loading": "Reading the ledger…",
     # ---- page 1: check-up
     "checkup.headline.decision_trades.label": "Decision trades",

@@ -2,47 +2,48 @@
 
 The pages hand these strings to ``st.html``. Every piece of text that comes
 from the ledger (the trader's own words, asset symbols) is escaped; the
-classes are defined in ``theme.CSS``.
+classes are defined in ``theme.CSS``. Every sentence comes from the i18n
+table in the language the page was asked for; nothing here holds a sentence
+of its own.
 """
 
 from __future__ import annotations
 
+import math
 from html import escape
 
 import pandas as pd
 
-from .data import STATUS_NONE, STATUS_SMALL, EXTRA_FIELD_COLUMNS, score_text
+from ..i18n import DEFAULT_LANGUAGE, field_label, text, translator, value_label
+from .data import STATUS_NONE, STATUS_OK, STATUS_SMALL, EXTRA_FIELD_COLUMNS, SCORE_HORIZONS, score_text
 
 STATUS_DOT = {STATUS_NONE: "lm-dot-none", STATUS_SMALL: "lm-dot-small"}
-FIELD_LABELS = {
-    "valence": "valence",
-    "arousal": "arousal",
-    "expectation": "expectation",
-    "intent": "intent",
-    "reason": "reason",
-    "horizon": "horizon",
-    "certainty": "certainty",
-    "self_control": "self-control",
-}
+STATUS_KEYS = {STATUS_OK: "status.ok", STATUS_SMALL: "status.small", STATUS_NONE: "status.none"}
+TABLE_FIELD_COLUMNS = ("valence", "arousal", "intent", "reason")
 
 
-def sidebar_head() -> str:
-    return '<div class="lm-side-eyebrow">Local-only mirror</div><div class="lm-side-title">Zhenn&#8217;s Ledger Mirror</div>'
+def sidebar_head(language: str = DEFAULT_LANGUAGE) -> str:
+    t = translator(language)
+    # the title is the product's name with its own HTML entity, so it is not escaped
+    return f'<div class="lm-side-eyebrow">{escape(t("sidebar.eyebrow"))}</div><div class="lm-side-title">{t("sidebar.title")}</div>'
 
 
-def sidebar_foot(decision_trades: int, with_words: int) -> str:
+def sidebar_foot(decision_trades: int, with_words: int, language: str = DEFAULT_LANGUAGE) -> str:
+    t = translator(language)
     return (
-        f'<div class="lm-side-foot">Reads one exported backup on this machine and writes nothing.<br>'
-        f'{decision_trades} decision trades · {with_words} with your own words.</div>'
+        f'<div class="lm-side-foot">{escape(t("sidebar.foot.reads"))}<br>'
+        f'{escape(t("sidebar.foot.counts", decision_trades=decision_trades, with_words=with_words))}</div>'
     )
 
 
-def page_head(title: str) -> str:
+def page_head(title: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """``title`` is the page's title in ``language`` (the navigation entry's, ``nav.*``)."""
+    t = translator(language)
     return (
         '<div class="lm-page-head"><div>'
-        '<p class="lm-page-eyebrow">Encrypted ledger, mirrored locally</p>'
+        f'<p class="lm-page-eyebrow">{escape(t("page.eyebrow"))}</p>'
         f'<h1 class="lm-page-title">{escape(title)}</h1></div>'
-        '<div class="lm-page-status">&#10003;&nbsp; Nothing leaves this machine</div></div>'
+        f'<div class="lm-page-status">&#10003;&nbsp; {escape(t("page.status"))}</div></div>'
     )
 
 
@@ -61,28 +62,62 @@ def metric_grid(items: list[tuple[str, str, str | None]]) -> str:
     return f'<div class="lm-grid lm-grid-3">{"".join(cards)}</div>'
 
 
+def checkup_headline_items(counts: dict, language: str = DEFAULT_LANGUAGE) -> list[tuple[str, str, str | None]]:
+    """The three metric cards on top of page 1, from ``headline_counts``."""
+    t = translator(language)
+    return [
+        (t("checkup.headline.decision_trades.label"), counts["decision_trades"], t("checkup.headline.decision_trades.sub")),
+        (t("checkup.headline.with_words.label"), counts["with_words"], t("checkup.headline.with_words.sub")),
+        (t("checkup.headline.months.label"), counts["months"], t("checkup.headline.months.sub")),
+    ]
+
+
+def mirror_headline_items(counts: dict, language: str = DEFAULT_LANGUAGE) -> list[tuple[str, str, str | None]]:
+    """The three metric cards on top of page 2, from ``headline_counts``."""
+    t = translator(language)
+    return [
+        (t("mirror.headline.with_words.label"), counts["with_words"], t("mirror.headline.with_words.sub")),
+        (t("mirror.headline.silent.label"), counts["silent"], t("mirror.headline.silent.sub")),
+        (
+            t("mirror.headline.mean.label"),
+            f"{percent(counts['mean_30d_with_words'])} · {percent(counts['mean_30d_silent'])}",
+            t("mirror.headline.mean.sub", due_with_words=counts["due_30d_with_words"], due_silent=counts["due_30d_silent"]),
+        ),
+    ]
+
+
 def card_head(title: str, sub: str | None = None) -> str:
     return f'<p class="lm-card-title">{escape(title)}</p>' + (f'<p class="lm-card-sub">{escape(sub)}</p>' if sub else "")
+
+
+def card_head_for(area: str, language: str = DEFAULT_LANGUAGE, **values: object) -> str:
+    """A card head whose title and subtitle are ``<area>.title`` and ``<area>.sub`` in the table."""
+    return card_head(text(language, f"{area}.title"), text(language, f"{area}.sub", **values))
 
 
 def card(title: str, sub: str | None, body: str) -> str:
     return f'<div class="lm-card">{card_head(title, sub)}<div style="margin-top:14px">{body}</div></div>'
 
 
-def indicator_grid(cards: list[dict]) -> str:
+def card_for(area: str, body: str, language: str = DEFAULT_LANGUAGE, **values: object) -> str:
+    return card(text(language, f"{area}.title"), text(language, f"{area}.sub", **values), body)
+
+
+def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
     """The six check-up cards: eyebrow (name), reading, subline, n, source, status dot and word."""
     parts = []
     for item in cards:
         dot = STATUS_DOT.get(item["status"], "lm-dot-ok")
         small = " lm-small" if len(item["reading"]) > 12 else ""
         note = escape(item.get("note") or "")
+        status_word = text(language, STATUS_KEYS.get(item["status"], "status.ok"))
         parts.append(
             '<div class="lm-card lm-metric">'
             f'<div class="lm-eyebrow">{escape(item["key"])} · {escape(item["name"])}</div>'
             f'<div class="lm-metric-value{small}">{escape(item["reading"])}</div>'
             f'<div class="lm-metric-sub">{escape(item["subline"])} · n = {item["n"]} {escape(item.get("n_label", ""))}</div>'
             f'<div class="lm-card-foot"><span>{escape(item["reference"])}</span>'
-            f'<span title="{note}"><span class="lm-dot {dot}"></span>{escape(item["status"] if item["status"] != "ok" else "enough trades")}</span></div>'
+            f'<span title="{note}"><span class="lm-dot {dot}"></span>{escape(status_word)}</span></div>'
             "</div>"
         )
     return f'<div class="lm-grid lm-grid-3">{"".join(parts)}</div>'
@@ -92,48 +127,49 @@ def _fmt(value: float | None, digits: int = 3) -> str:
     return "—" if value is None else f"{value:+.{digits}f}"
 
 
-def details_side(details: dict) -> str:
+def details_side(details: dict, language: str = DEFAULT_LANGUAGE) -> str:
     """The right-hand part of the Details card: A6 in the liquidation definition and A1's four counts."""
+    t = translator(language)
     liq, counts = details["a6_liquidation"], details["a1_counts"]
     return (
         '<table class="lm-table">'
-        '<tr><th colspan="2">A6 · repurchase after a liquidation</th></tr>'
-        f'<tr><td class="lm-field">after a gain</td><td class="lm-num">{_fmt(liq["after_gain"])} (n={liq["n_gain"]})</td></tr>'
-        f'<tr><td class="lm-field">after a loss</td><td class="lm-num">{_fmt(liq["after_loss"])} (n={liq["n_loss"]})</td></tr>'
-        '<tr><th colspan="2">A1 · the four counts behind PGR and PLR</th></tr>'
-        f'<tr><td class="lm-field">realised gains</td><td class="lm-num">{counts["realized_gains"]}</td></tr>'
-        f'<tr><td class="lm-field">paper gains</td><td class="lm-num">{counts["paper_gains"]}</td></tr>'
-        f'<tr><td class="lm-field">realised losses</td><td class="lm-num">{counts["realized_losses"]}</td></tr>'
-        f'<tr><td class="lm-field">paper losses</td><td class="lm-num">{counts["paper_losses"]}</td></tr>'
+        f'<tr><th colspan="2">{escape(t("details.a6.title"))}</th></tr>'
+        f'<tr><td class="lm-field">{escape(t("details.after_gain"))}</td><td class="lm-num">{_fmt(liq["after_gain"])} (n={liq["n_gain"]})</td></tr>'
+        f'<tr><td class="lm-field">{escape(t("details.after_loss"))}</td><td class="lm-num">{_fmt(liq["after_loss"])} (n={liq["n_loss"]})</td></tr>'
+        f'<tr><th colspan="2">{escape(t("details.a1.title"))}</th></tr>'
+        f'<tr><td class="lm-field">{escape(t("details.realised_gains"))}</td><td class="lm-num">{counts["realized_gains"]}</td></tr>'
+        f'<tr><td class="lm-field">{escape(t("details.paper_gains"))}</td><td class="lm-num">{counts["paper_gains"]}</td></tr>'
+        f'<tr><td class="lm-field">{escape(t("details.realised_losses"))}</td><td class="lm-num">{counts["realized_losses"]}</td></tr>'
+        f'<tr><td class="lm-field">{escape(t("details.paper_losses"))}</td><td class="lm-num">{counts["paper_losses"]}</td></tr>'
         "</table>"
     )
 
 
-def _field_text(value: object) -> str:
-    return "—" if value in (None, "silent") else str(value)
-
-
-def _score_cell(value: float, text: str) -> str:
-    if text == "not yet":
-        klass = "lm-muted"
+def _score_cell(value: float, shown: str) -> str:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        klass = "lm-muted"  # not due yet
     elif value < 0:
         klass = "lm-neg"
     else:
         klass = "lm-pos"
-    return f'<td class="lm-num {klass}">{escape(text)}</td>'
+    return f'<td class="lm-num {klass}">{escape(shown)}</td>'
 
 
-def mirror_table_html(rows: pd.DataFrame, all_fields: bool = False) -> str:
-    """One row per trade with words: date, asset, side, source, the words, the fields, three scores."""
-    field_columns = ["valence", "arousal", "intent", "reason"] + (list(EXTRA_FIELD_COLUMNS) if all_fields else [])
+def mirror_table_html(rows: pd.DataFrame, all_fields: bool = False, language: str = DEFAULT_LANGUAGE) -> str:
+    """One row per trade with words: date, asset, side, source, the words, the fields, three scores.
+    The pill styles follow the machine values (``type``); the words shown are the row's labels."""
+    t = translator(language)
+    field_columns = list(TABLE_FIELD_COLUMNS) + (list(EXTRA_FIELD_COLUMNS) if all_fields else [])
     head = (
-        "<tr><th>Date</th><th>Asset</th><th>Side</th><th>Source</th><th>What you wrote</th>"
-        + "".join(f"<th>{escape(FIELD_LABELS.get(name, name))}</th>" for name in field_columns)
-        + '<th class="lm-num">7 d</th><th class="lm-num">30 d</th><th class="lm-num">90 d</th></tr>'
+        f"<tr><th>{escape(t('table.date'))}</th><th>{escape(t('table.asset'))}</th><th>{escape(t('table.side'))}</th>"
+        f"<th>{escape(t('table.source'))}</th><th>{escape(t('table.what_you_wrote'))}</th>"
+        + "".join(f"<th>{escape(field_label(language, name))}</th>" for name in field_columns)
+        + "".join(f'<th class="lm-num">{escape(t("table.score_days", n=n))}</th>' for n in SCORE_HORIZONS)
+        + "</tr>"
     )
     body = []
     for row in rows.itertuples():
-        side_class = "lm-pill-buy" if row.side == "Buy" else "lm-pill-sell"
+        side_class = "lm-pill-buy" if row.type == "buy" else "lm-pill-sell"
         cells = [
             f'<td class="lm-date">{escape(row.date)}</td>',
             f"<td><strong>{escape(str(row.asset))}</strong></td>",
@@ -142,21 +178,25 @@ def mirror_table_html(rows: pd.DataFrame, all_fields: bool = False) -> str:
             f'<td class="lm-words">{escape(str(row.what_you_wrote))}</td>',
         ]
         # a trade with words whose sentence was never extracted has no fields: show a dash, not "silent"
-        cells += [f'<td class="lm-field">{escape(_field_text(getattr(row, name)))}</td>' for name in field_columns]
-        cells += [_score_cell(getattr(row, f"score_{n}d"), getattr(row, f"score_{n}d_text")) for n in (7, 30, 90)]
+        cells += [f'<td class="lm-field">{escape(value_label(language, name, getattr(row, name)))}</td>' for name in field_columns]
+        cells += [_score_cell(getattr(row, f"score_{n}d"), getattr(row, f"score_{n}d_text")) for n in SCORE_HORIZONS]
         body.append("<tr>" + "".join(cells) + "</tr>")
     if not body:
-        body.append(f'<tr><td colspan="{8 + len(field_columns)}" class="lm-muted">No trade carries your own words yet.</td></tr>')
+        body.append(f'<tr><td colspan="{8 + len(field_columns)}" class="lm-muted">{escape(t("table.empty"))}</td></tr>')
     return f'<div style="overflow-x:auto"><table class="lm-table">{head}{"".join(body)}</table></div>'
 
 
-def field_rows_html(rows: list[dict]) -> str:
+def field_rows_html(rows: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
+    t = translator(language)
     body = "".join(
-        f'<tr><td class="lm-field">{escape(FIELD_LABELS.get(r["field"], r["field"]))}</td>'
-        f'<td>{escape(r["value"])}</td><td class="lm-muted">{escape(r["evidence"])}</td></tr>'
+        f'<tr><td class="lm-field">{escape(field_label(language, r["field"]))}</td>'
+        f'<td>{escape(value_label(language, r["field"], r["value"]))}</td><td class="lm-muted">{escape(r["evidence"])}</td></tr>'
         for r in rows
     )
-    return f'<table class="lm-table"><tr><th>Field</th><th>Value</th><th>Evidence, word for word</th></tr>{body}</table>'
+    return (
+        f'<table class="lm-table"><tr><th>{escape(t("look.fields.field"))}</th><th>{escape(t("look.fields.value"))}</th>'
+        f'<th>{escape(t("look.fields.evidence"))}</th></tr>{body}</table>'
+    )
 
 
 def facts_html(lines: list[str]) -> str:
@@ -171,11 +211,22 @@ def accent_card(paragraph: str, disclaimer: str, byline: str) -> str:
     )
 
 
+def look_byline(source: str, seconds: float, language: str = DEFAULT_LANGUAGE) -> str:
+    """``Written by model · 42 s``; ``source`` is the machine value ``model`` or ``template``."""
+    t = translator(language)
+    return t("look.byline", source=t(f"look.source.{source}"), seconds=f"{seconds:.0f}")
+
+
+def hint(language: str = DEFAULT_LANGUAGE) -> str:
+    return f'<div class="lm-hint">{escape(text(language, "look.hint"))}</div>'
+
+
 def percent(value: float | None) -> str:
     return "—" if value is None else f"{value * 100:+.1f}%"
 
 
 __all__ = [
-    "accent_card", "card", "card_head", "details_side", "facts_html", "field_rows_html", "indicator_grid",
-    "metric_grid", "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
+    "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
+    "field_rows_html", "hint", "indicator_grid", "look_byline", "metric_grid", "mirror_headline_items", "mirror_table_html",
+    "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
 ]

@@ -22,6 +22,7 @@ import pandas as pd
 from ..backup import Backup, load_backup, trades_frame
 from ..checkup import SMALL_SAMPLE, Indicator, compute_checkup, fmt_value
 from ..decisions import load_excluded_ids, mark_non_decisions
+from ..i18n import DEFAULT_LANGUAGE, EN, text, translator, value_label
 from ..mirror import load_fields, mirror_table, quadrant_groups, silence_statistics, spoken
 from ..outcomes import ensure_candles, score_trades
 from ..prices import CandleStore, Provider
@@ -32,10 +33,10 @@ STATUS_OK = "ok"
 STATUS_SMALL = "small sample"
 STATUS_NONE = "not computable"
 SCORE_HORIZONS = (7, 30, 90)
-SOURCE_LABELS = {"at_the_time": "at the time", "recalled": "recalled", "journal": "journal"}
+SOURCE_KEYS = ("at_the_time", "recalled", "journal")  # the machine values of ``source``; ``i18n`` holds their labels
 # No column whose name contains one of these may ever reach a page.
 FORBIDDEN_COLUMN_WORDS = ("quantity", "total_value", "fee", "price", "cash", "amount")
-OLLAMA_DOWN = "Ollama is not running on this machine. Start it with ollama serve and try again."
+OLLAMA_DOWN = EN["look.error.ollama_down"]  # the English sentence; ``run_look`` picks the interface language's
 
 
 @dataclass
@@ -171,24 +172,25 @@ def _status(value_missing: bool, note: str, partial: bool = False) -> str:
     return STATUS_OK
 
 
-def _side(value: float | None, n: int, missing: str = "not enough") -> str:
+def _side(value: float | None, n: int, missing: str) -> str:
     return f"{fmt_value(value) if value is not None else missing} (n={n})"
 
 
-def checkup_cards(indicators: dict[str, Indicator]) -> list[dict]:
+def checkup_cards(indicators: dict[str, Indicator], language: str = DEFAULT_LANGUAGE) -> list[dict]:
     """One dict per indicator: key, name, reading, subline, n, n_label, reference, status, note.
-    Readings are formatted exactly as ``checkup_report`` formats them."""
+    Readings are formatted exactly as ``checkup_report`` formats them; the words come from the i18n table."""
+    t = translator(language)
     cards: list[dict] = []
 
     a1 = indicators["A1"]
     cards.append(
         {
             "key": "A1",
-            "name": a1.name,
+            "name": t("indicator.A1.name"),
             "reading": fmt_value(a1.value),
-            "subline": f"PGR − PLR · PGR {fmt_value(a1.details['pgr'])}, PLR {fmt_value(a1.details['plr'])}",
+            "subline": t("indicator.A1.subline", pgr=fmt_value(a1.details["pgr"]), plr=fmt_value(a1.details["plr"])),
             "n": a1.n,
-            "n_label": "sale days",
+            "n_label": t("indicator.A1.n_label"),
             "reference": a1.reference,
             "status": _status(a1.value is None, a1.note),
             "note": a1.note,
@@ -199,11 +201,11 @@ def checkup_cards(indicators: dict[str, Indicator]) -> list[dict]:
     cards.append(
         {
             "key": "A2",
-            "name": a2.name,
+            "name": t("indicator.A2.name"),
             "reading": fmt_value(a2.value["barber_odean"]),
-            "subline": f"Barber & Odean 2000 definition · month-end definition {fmt_value(a2.value['month_end'])}",
+            "subline": t("indicator.A2.subline", month_end=fmt_value(a2.value["month_end"])),
             "n": a2.n,
-            "n_label": "months",
+            "n_label": t("indicator.A2.n_label"),
             "reference": a2.reference,
             "status": _status(a2.value["barber_odean"] is None, a2.note),
             "note": a2.note,
@@ -213,20 +215,22 @@ def checkup_cards(indicators: dict[str, Indicator]) -> list[dict]:
     a3 = indicators["A3"]
     if a3.value:
         reading = f"{a3.value['share_in_top_10pct']:.1%}"
-        subline = (
-            f"baseline {a3.value['baseline']:.0%} · 30-day mean of those {fmt_value(a3.value['mean_score_30d_top'])} "
-            f"vs the rest {fmt_value(a3.value['mean_score_30d_rest'])}"
+        subline = t(
+            "indicator.A3.subline",
+            baseline=f"{a3.value['baseline']:.0%}",
+            top=fmt_value(a3.value["mean_score_30d_top"]),
+            rest=fmt_value(a3.value["mean_score_30d_rest"]),
         )
     else:
-        reading, subline = "—", "share of buys in the asset's top 10% of 24-hour moves"
+        reading, subline = "—", t("indicator.A3.subline_none")
     cards.append(
         {
             "key": "A3",
-            "name": a3.name,
+            "name": t("indicator.A3.name"),
             "reading": reading,
             "subline": subline,
             "n": a3.n,
-            "n_label": "buys",
+            "n_label": t("indicator.A3.n_label"),
             "reference": a3.reference,
             "status": _status(not a3.value, a3.note),
             "note": a3.note,
@@ -236,14 +240,15 @@ def checkup_cards(indicators: dict[str, Indicator]) -> list[dict]:
     a4 = indicators["A4"]
     loss, gain = a4.value["after_loss"], a4.value["after_gain"]
     n_loss, n_gain = a4.details["n_after_loss"], a4.details["n_after_gain"]
+    not_enough = t("indicator.not_enough")
     cards.append(
         {
             "key": "A4",
-            "name": a4.name,
-            "reading": f"{_side(loss, n_loss)} · {_side(gain, n_gain)}",
-            "subline": "next buy as a share of holdings · after a loss · after a gain",
+            "name": t("indicator.A4.name"),
+            "reading": f"{_side(loss, n_loss, not_enough)} · {_side(gain, n_gain, not_enough)}",
+            "subline": t("indicator.A4.subline"),
             "n": a4.n,
-            "n_label": "sells followed by a buy",
+            "n_label": t("indicator.A4.n_label"),
             "reference": a4.reference,
             "status": _status(loss is None and gain is None, a4.note, partial=(loss is None) != (gain is None)),
             "note": a4.note,
@@ -254,11 +259,11 @@ def checkup_cards(indicators: dict[str, Indicator]) -> list[dict]:
     cards.append(
         {
             "key": "A5",
-            "name": a5.name,
+            "name": t("indicator.A5.name"),
             "reading": fmt_value(a5.value["share_extreme"]),
-            "subline": f"baseline {fmt_value(a5.value['baseline'])} · sold the best or worst position",
+            "subline": t("indicator.A5.subline", baseline=fmt_value(a5.value["baseline"])),
             "n": a5.n,
-            "n_label": "sells",
+            "n_label": t("indicator.A5.n_label"),
             "reference": a5.reference,
             "status": _status(a5.value["share_extreme"] is None, a5.note),
             "note": a5.note,
@@ -270,11 +275,11 @@ def checkup_cards(indicators: dict[str, Indicator]) -> list[dict]:
     cards.append(
         {
             "key": "A6",
-            "name": a6.name,
+            "name": t("indicator.A6.name"),
             "reading": f"{_side(any_sale['after_gain'], counts['n_gain'], missing='—')} · {_side(any_sale['after_loss'], counts['n_loss'], missing='—')}",
-            "subline": "bought back within 90 days, any sale · after a gain · after a loss",
+            "subline": t("indicator.A6.subline"),
             "n": a6.n,
-            "n_label": "sells",
+            "n_label": t("indicator.A6.n_label"),
             "reference": a6.reference,
             "status": _status(any_sale["after_gain"] is None and any_sale["after_loss"] is None, a6.note),
             "note": a6.note,
@@ -314,30 +319,36 @@ def checkup_details(indicators: dict[str, Indicator]) -> dict:
 
 # ---------------------------------------------------------------- page 2: the rows and the chart
 
-def score_text(value: float | None) -> str:
-    """``+3.4%`` / ``-0.7%``, or ``not yet`` when the horizon has not elapsed."""
+def score_text(value: float | None, language: str = DEFAULT_LANGUAGE) -> str:
+    """``+3.4%`` / ``-0.7%``, or the language's ``not yet`` when the horizon has not elapsed."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
-        return "not yet"
+        return text(language, "score.not_yet")
     return f"{value * 100:+.1f}%"
 
 
-MIRROR_COLUMNS = ("trade_id", "date", "asset", "side", "source", "what_you_wrote", "valence", "arousal", "intent", "reason")
+# ``type`` and ``source_key`` are machine values (``buy``/``sell``; ``at_the_time``/``recalled``/``journal``);
+# ``side`` and ``source`` are their labels in the interface language.
+MIRROR_COLUMNS = ("trade_id", "date", "asset", "type", "side", "source_key", "source", "what_you_wrote", "valence", "arousal", "intent", "reason")
 EXTRA_FIELD_COLUMNS = ("expectation", "horizon", "certainty", "self_control")
 
 
-def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, all_fields: bool = False) -> pd.DataFrame:
+def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, all_fields: bool = False, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
     """One row per trade with words, oldest first. No quantity, price or amount column, ever."""
+    t = translator(language)
     noted = spoken(table)
     rows = []
     for row in noted.itertuples():
         trade_id = str(row.trade_id)
         entry = (notes or {}).get(trade_id) or {}
+        trade_type = "buy" if row.type == "buy" else "sell"
         record = {
             "trade_id": trade_id,
             "date": str(row.occurred_at)[:10],
             "asset": row.asset_symbol,
-            "side": "Buy" if row.type == "buy" else "Sell",
-            "source": SOURCE_LABELS.get(row.source, row.source),
+            "type": trade_type,
+            "side": t(f"side.{trade_type}"),
+            "source_key": row.source,
+            "source": t(f"source.{row.source}") if row.source in SOURCE_KEYS else row.source,
             "what_you_wrote": entry.get("text", ""),
             "valence": row.valence,
             "arousal": row.arousal,
@@ -350,7 +361,7 @@ def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, al
         for n in SCORE_HORIZONS:
             value = getattr(row, f"score_{n}d", math.nan)
             record[f"score_{n}d"] = math.nan if value is None else float(value)
-            record[f"score_{n}d_text"] = score_text(value)
+            record[f"score_{n}d_text"] = score_text(value, language)
         rows.append(record)
     columns = list(MIRROR_COLUMNS) + (list(EXTRA_FIELD_COLUMNS) if all_fields else [])
     for n in SCORE_HORIZONS:
@@ -362,13 +373,14 @@ def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, al
     return frame
 
 
-def quadrant_frame(table: pd.DataFrame, horizon: int = 30) -> pd.DataFrame:
-    """The four valence × arousal groups for the bar chart; ``hollow`` marks fewer than three trades."""
+def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
+    """The four valence × arousal groups for the bar chart; ``hollow`` marks fewer than three trades.
+    ``label`` is in the interface language; ``valence`` and ``arousal`` stay machine values."""
     groups, excluded = quadrant_groups(table, horizon)
     frame = pd.DataFrame(
         [
             {
-                "label": f"{g['valence']} · {g['arousal']}",
+                "label": f"{value_label(language, 'valence', g['valence'])} · {value_label(language, 'arousal', g['arousal'])}",
                 "valence": g["valence"],
                 "arousal": g["arousal"],
                 "n": int(g["n"]),
@@ -413,7 +425,7 @@ def field_rows(fields: NoteFields) -> list[dict]:
     ]
 
 
-def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, model=None) -> LookResult | LookError:
+def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, model=None, language: str = DEFAULT_LANGUAGE) -> LookResult | LookError:
     """Layer 3 on one typed thought. Never raises for a missing Ollama: returns a ``LookError`` instead."""
     from ..agents.client import DEFAULT_MODEL, LocalModel
     from ..agents.pipeline import ExtractionPipeline
@@ -422,7 +434,7 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
 
     thought = (thought or "").strip()
     if not thought:
-        return LookError("Write down what you are thinking first; the box is empty.")
+        return LookError(text(language, "look.error.empty"))
     model = model or LocalModel(model=model_name or DEFAULT_MODEL)
     started = time.perf_counter()
     try:
@@ -430,7 +442,7 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
         facts = build_facts(run.fields, table)
         paragraph, source = Summarizer(model).run(facts.sheet(), template_summary(facts))
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
-        return LookError(OLLAMA_DOWN, detail=str(error))
+        return LookError(text(language, "look.error.ollama_down"), detail=str(error))
     seconds = time.perf_counter() - started
     body = paragraph[: -len(DISCLAIMER)].rstrip() if paragraph.endswith(DISCLAIMER) else paragraph
     return LookResult(

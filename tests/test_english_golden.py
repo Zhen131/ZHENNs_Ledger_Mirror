@@ -28,7 +28,7 @@ import pytest
 
 from ledger_mirror.agents.summarizer import DISCLAIMER
 from ledger_mirror.i18n import text
-from ledger_mirror.look import build_facts, template_summary
+from ledger_mirror.look import build_facts, fact_lines, template_summary
 from ledger_mirror.schema import NoteFields
 from ledger_mirror.ui import charts, components
 from ledger_mirror.ui.data import (
@@ -55,7 +55,7 @@ def demo(tmp_path, sample_backup, fake_store):
 
 def chart_titles(chart) -> list[str]:
     """Every axis and tooltip title in the chart's Vega-Lite spec, sorted, deduplicated."""
-    return sorted(set(re.findall(r'"title": "([^"]*)"', json.dumps(chart.to_dict()))))
+    return sorted(set(re.findall(r'"title": "([^"]*)"', json.dumps(chart.to_dict(), ensure_ascii=False))))
 
 
 def render_pages(demo, language: str) -> list[tuple[str, str]]:
@@ -107,10 +107,11 @@ def render_pages(demo, language: str) -> list[tuple[str, str]]:
     parts.append(("look.accent_card", components.accent_card("p", t("look.disclaimer"), components.look_byline("model", 42.0, language))))
 
     # 8. the fact sheet and the template in the three cases: three or more matches, one match, none
+    # (in English the worded lines are the sheet itself; in another language they are what page 3 shows)
     for name, stated in (("many", {"valence": "positive"}), ("one", {"valence": "negative", "arousal": "calm"}), ("none", {"valence": "neutral"})):
         facts = build_facts(NoteFields.model_validate(stated), demo.table)
-        parts.append((f"facts.{name}", facts.sheet()))
-        parts.append((f"template.{name}", template_summary(facts)))
+        parts.append((f"facts.{name}", "\n".join(fact_lines(facts, language))))
+        parts.append((f"template.{name}", template_summary(facts, language)))
 
     # 9. the two error sentences
     parts.append(("look.error.empty", run_look("   ", demo.table, language=language).message))

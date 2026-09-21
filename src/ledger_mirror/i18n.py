@@ -28,7 +28,7 @@ DEFAULT_LANGUAGE = "en"
 # Registered languages have a table; listed languages are the ones the switch
 # offers and the guards require to be complete. A half-translated language
 # may be registered without being listed.
-LANGUAGES: tuple[str, ...] = ("en",)
+LANGUAGES: tuple[str, ...] = ("en", "zh-CN")
 
 # What the switch shows for each language: each name in its own language, never translated.
 NATIVE_NAMES: dict[str, str] = {"en": "English", "zh-CN": "中文"}
@@ -227,7 +227,192 @@ EN: dict[str, str] = {
     "punct.end": ".",  # the template paragraph's full stop
 }
 
-TABLES: dict[str, dict[str, str]] = {"en": EN}
+# Simplified Chinese. Terms follow the batch documents (02A, 04A, 05A) and README.zh.md:
+# one concept, one word. Numbers, signs, dates and the separator · are exactly the English ones.
+ZH: dict[str, str] = {
+    # ---- sidebar
+    "sidebar.eyebrow": "只在本机的镜子",
+    "sidebar.title": "Zhenn&#8217;s Ledger Mirror",
+    "sidebar.foot.reads": "只读这台电脑上的一份导出备份，不写任何文件。",
+    "sidebar.foot.counts": "{decision_trades} 笔决策交易 · {with_words} 笔有你自己写的话。",
+    # ---- navigation (also the page titles)
+    "nav.checkup": "体检",
+    "nav.mirror": "镜子",
+    "nav.look": "下单前照一下",
+    # ---- page head
+    "page.eyebrow": "加密账本，在本机照镜子",
+    "page.status": "什么都不会离开这台电脑",
+    # ---- app
+    "app.title": "Zhenn's Ledger Mirror",
+    "app.loading": "正在读账本…",
+    # ---- page 1: check-up
+    "checkup.headline.decision_trades.label": "决策交易",
+    "checkup.headline.decision_trades.sub": "你自己拿主意的交易",
+    "checkup.headline.with_words.label": "有话的交易",
+    "checkup.headline.with_words.sub": "带着你写的一句话",
+    "checkup.headline.months.label": "覆盖月数",
+    "checkup.headline.months.sub": "从第一笔到最近一笔",
+    "checkup.details.title": "细节",
+    "checkup.details.sub": "逐月换手率（Barber & Odean 口径，橙色线）、清仓口径下的 A6、A1 背后的四个计数。",
+    # ---- the six indicator cards
+    "indicator.A1.name": "处置效应",
+    "indicator.A1.subline": "PGR 减 PLR · PGR {pgr}，PLR {plr}",
+    "indicator.A1.n_label": "个卖出日",
+    "indicator.A2.name": "月换手率",
+    "indicator.A2.subline": "Barber & Odean 2000 口径 · 月末口径 {month_end}",
+    "indicator.A2.n_label": "个月",
+    "indicator.A3.name": "追高",
+    "indicator.A3.subline": "基准 {baseline} · 这些买入的 30 天平均成绩 {top}，其余买入 {rest}",
+    "indicator.A3.subline_none": "买入落在该币 24 小时涨幅最高 10% 时段的占比",
+    "indicator.A3.n_label": "笔买入",
+    "indicator.A4.name": "亏了之后加码",
+    "indicator.A4.subline": "下一笔买入占持仓的比例 · 亏了之后 · 赚了之后",
+    "indicator.A4.n_label": "笔卖出后又买入",
+    "indicator.A5.name": "排名效应",
+    "indicator.A5.subline": "基准 {baseline} · 卖掉的是收益最高或最低的持仓",
+    "indicator.A5.n_label": "笔卖出",
+    "indicator.A6.name": "回购效应",
+    "indicator.A6.subline": "90 天内买回，任意卖出 · 赚了之后 · 亏了之后",
+    "indicator.A6.n_label": "笔卖出",
+    "indicator.not_enough": "样本不够",
+    # ---- the status word under each card
+    "status.ok": "样本够",
+    "status.small": "样本小",
+    "status.none": "算不出",
+    # ---- the Details card, right-hand table
+    "details.a6.title": "A6 · 清仓后回购",
+    "details.after_gain": "赚了之后",
+    "details.after_loss": "亏了之后",
+    "details.a1.title": "A1 · PGR 与 PLR 背后的四个计数",
+    "details.realised_gains": "已实现盈利",
+    "details.paper_gains": "浮盈",
+    "details.realised_losses": "已实现亏损",
+    "details.paper_losses": "浮亏",
+    # ---- page 2: mirror
+    "mirror.headline.with_words.label": "有话",
+    "mirror.headline.with_words.sub": "带着你一句话的决策交易",
+    "mirror.headline.silent.label": "沉默",
+    "mirror.headline.silent.sub": "没有话的决策交易",
+    "mirror.headline.mean.label": "30 天平均成绩，有话 vs 沉默",
+    "mirror.headline.mean.sub": "分别按 {due_with_words} 笔和 {due_silent} 笔已满 30 天的交易算",
+    "mirror.table.title": "你说的、你做的、后来的",
+    "mirror.table.sub": "每一笔带着你自己的话的决策交易，最早的在前。成绩是 7、30、90 天后的价格变动，决定对了为正。",
+    "mirror.toggle": "显示全部八个格子",
+    "mirror.quadrants.title": "当时的情绪 vs 后来的结果",
+    "mirror.quadrants.sub": "按你写话时的情绪分组的 30 天平均成绩；空心 = 不足 3 笔。未画出：{excluded} 笔有话但情绪为中性或未说的交易。",
+    # ---- the mirror table
+    "table.date": "日期",
+    "table.asset": "币",
+    "table.side": "买卖",
+    "table.source": "来源",
+    "table.what_you_wrote": "你写的话",
+    "table.score_days": "{n} 天",
+    "table.empty": "还没有一笔交易带着你自己写的话。",
+    "side.buy": "买入",
+    "side.sell": "卖出",
+    "source.at_the_time": "当时写的",
+    "source.recalled": "回忆补写",
+    "source.journal": "笔记里的",
+    "score.not_yet": "未到期",
+    # ---- the eight fields and every value they can take (display only; the data keeps the machine value)
+    "field.valence": "情绪好坏",
+    "field.arousal": "情绪强弱",
+    "field.expectation": "预期",
+    "field.intent": "打算",
+    "field.reason": "理由",
+    "field.horizon": "期限",
+    "field.certainty": "确定性",
+    "field.self_control": "自控",
+    "value.valence.negative": "负面",
+    "value.valence.neutral": "中性",
+    "value.valence.positive": "正面",
+    "value.valence.unstated": "未说",
+    "value.arousal.calm": "平静",
+    "value.arousal.activated": "激动",
+    "value.arousal.unstated": "未说",
+    "value.expectation.up": "看涨",
+    "value.expectation.down": "看跌",
+    "value.expectation.unsure": "不确定",
+    "value.expectation.unstated": "未说",
+    "value.intent.buy": "买入",
+    "value.intent.add": "加仓",
+    "value.intent.sell": "卖出",
+    "value.intent.reduce": "减仓",
+    "value.intent.hold": "持有",
+    "value.intent.wait": "观望",
+    "value.intent.unstated": "未说",
+    "value.reason.plan": "按计划",
+    "value.reason.news": "消息",
+    "value.reason.technical": "技术面",
+    "value.reason.social": "别人说的",
+    "value.reason.gut": "直觉",
+    "value.reason.cash_need": "要用钱",
+    "value.reason.unstated": "未说",
+    "value.horizon.intraday": "日内",
+    "value.horizon.days": "几天",
+    "value.horizon.weeks": "几周",
+    "value.horizon.months": "几个月",
+    "value.horizon.years": "几年",
+    "value.horizon.unstated": "未说",
+    "value.certainty.strong": "肯定",
+    "value.certainty.weak": "犹豫",
+    "value.certainty.unstated": "未说",
+    "value.self_control.restrained": "忍住了",
+    "value.self_control.gave_in": "没忍住",
+    "value.self_control.unstated": "未说",
+    # ---- the two charts
+    "chart.turnover.axis": "每月换手率",
+    "chart.turnover.month": "月份",
+    "chart.turnover.barber_odean": "Barber & Odean 口径",
+    "chart.turnover.month_end": "月末口径",
+    "chart.quadrants.axis": "30 天平均成绩（%）",
+    "chart.quadrants.quadrant": "情绪格",
+    "chart.quadrants.trades": "笔数",
+    "chart.quadrants.count": "n = {n}",
+    # ---- page 3: look before you leap
+    "look.input.title": "你现在在想什么？",
+    "look.input.sub": "像在账本里那样写。你打的字不会被保存。",
+    "look.button": "照一下",
+    "look.hint": "在这台电脑上大约要 30–60 秒",
+    "look.spinner": "先读你的话，再读你的记录…",
+    "look.fields.title": "拆成格子",
+    "look.fields.sub": "你这句话说了什么，一格一格列出；没说到的格子就是未说。",
+    "look.fields.field": "格子",
+    "look.fields.value": "值",
+    "look.fields.evidence": "原话依据，一字不改",
+    "look.facts.title": "你记录里的事实",
+    "look.facts.sub": "从格子相符的交易里数出来的。相符不足三笔时只给日期。",
+    "look.byline": "由{source}写成 · {seconds} 秒",
+    "look.source.model": "模型",
+    "look.source.template": "兜底模板",
+    "look.disclaimer": "这只是你自己过去记录的汇总，不是投资建议。",
+    "look.error.empty": "先把你在想的写下来；框里是空的。",
+    "look.error.ollama_down": "这台电脑上的 Ollama 没有在运行。用 ollama serve 启动它，再试一次。",
+    # ---- the fact sheet (shown only; the model always reads the English one)
+    "facts.now": "你刚写的话，拆成格子：{fields}",
+    "facts.now_nothing": "没有一格能装下",
+    "facts.none": "过去的相似时刻：你的记录里没有找到。",
+    "facts.few": "过去的相似时刻：{n} 笔（按 {fields} 匹配），日期 {dates}。不足 {min_group} 笔：太少，不算平均，所以不给成绩。",
+    "facts.many": "过去的相似时刻：{n} 笔，按 {fields} 匹配。",
+    "facts.of_those.buy": "其中 {n} 笔是买入。",
+    "facts.of_those.sell": "其中 {n} 笔是卖出。",
+    "facts.too_recent": "  其中 {n} 笔太近，任何期限都还算不出成绩。",
+    "facts.horizon": "  {days} 天后：{due} 笔到期，{right} 笔对了，平均成绩 {mean}，最差 {worst}，最好 {best}。",
+    "facts.silent": "作为对照，你有 {n} 笔交易完全没有话。",
+    # ---- the model-free paragraph
+    "template.none": "你的记录里还没有读起来像这一刻的时刻，所以暂时没有可以比较的。",
+    "template.few": "照你写的话看，你以前来过这里：{times}，日期 {dates}。时刻太少，不算平均，所以不给成绩。",
+    "template.once": "一次",
+    "template.times": "{n} 次",
+    "template.many": "照你写的话看，你以前来过这里 {n} 次",
+    "template.horizon": "{days} 天后：{due} 笔到期，{right} 笔对了，平均成绩 {mean}，最差 {worst}，最好 {best}",
+    # ---- punctuation
+    "punct.list": "、",
+    "punct.clause": "；",
+    "punct.end": "。",
+}
+
+TABLES: dict[str, dict[str, str]] = {"en": EN, "zh-CN": ZH}
 
 
 def is_language(code: object) -> bool:
@@ -273,6 +458,6 @@ def value_label(language: str, field: str, value: object) -> str:
 
 
 __all__ = [
-    "DEFAULT_LANGUAGE", "EN", "LANGUAGES", "MISSING", "NATIVE_NAMES", "SAME_IN_EVERY_LANGUAGE", "TABLES",
+    "DEFAULT_LANGUAGE", "EN", "LANGUAGES", "MISSING", "NATIVE_NAMES", "SAME_IN_EVERY_LANGUAGE", "TABLES", "ZH",
     "field_label", "is_language", "text", "translator", "value_label",
 ]

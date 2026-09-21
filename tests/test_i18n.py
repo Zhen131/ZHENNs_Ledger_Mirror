@@ -175,3 +175,93 @@ def test_disclaimer_in_english_is_the_summarizer_constant():
     from ledger_mirror.agents.summarizer import DISCLAIMER, disclaimer
 
     assert disclaimer("en") == DISCLAIMER == text("en", "look.disclaimer") == disclaimer()
+
+
+# ---------------------------------------------------------------- the Chinese pages: nothing missing, nothing leaking, the same numbers
+
+
+@pytest.fixture
+def demo(tmp_path, sample_backup, fake_store):
+    from ledger_mirror.ui.data import load_demo
+    from tests.conftest import SAMPLE, utc
+    from tests.test_ui_data import write_fields
+
+    write_fields(tmp_path / "notes_fields.jsonl", sample_backup)
+    return load_demo(SAMPLE, tmp_path, fields=tmp_path / "notes_fields.jsonl", store=fake_store, now=utc(2026, 9, 19))
+
+
+NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?%?")
+# English that may stand inside a Chinese sentence: references are not translated (05A D-1c).
+ENGLISH_ALLOWED_IN_CHINESE = ("Barber & Odean",)
+# The status dot's hover text is the indicator's note from checkup.py — diagnostic English shared with the
+# command line, which this batch does not touch (05A D-1d); it is not part of the visible page.
+TOOLTIP = re.compile(r' title="[^"]*"')
+
+
+def english_fragments(sentence: str, at_least: int = 12) -> list[str]:
+    """The literal parts of an English value (between placeholders) that are long enough to be recognisable."""
+    return [part for part in re.split(r"\{[^}]*\}", sentence) if len(part) >= at_least]
+
+
+def test_every_field_and_every_enum_member_has_a_key():
+    from ledger_mirror.schema import ALL_FIELDS, NoteFields
+
+    missing = []
+    for name in ALL_FIELDS:
+        if f"field.{name}" not in EN:
+            missing.append(f"field.{name}")
+        for member in NoteFields.model_fields[name].annotation:
+            if f"value.{name}.{member.value}" not in EN:
+                missing.append(f"value.{name}.{member.value}")
+    assert not missing, f"keys the table lacks for the fields' enums: {missing}"
+    assert "zh-CN" in LANGUAGES  # the Chinese table is listed, so the key guard above covers it too
+
+
+def test_chinese_pages_leak_no_english_sentence_and_fall_back_nowhere(demo, monkeypatch):
+    from tests.test_english_golden import render_pages
+
+    monkeypatch.setattr(i18n, "MISSING", set())
+    rendered = TOOLTIP.sub("", "\n".join(body for _, body in render_pages(demo, "zh-CN")))
+    leaks = []
+    for key, sentence in EN.items():
+        if key in SAME_IN_EVERY_LANGUAGE:
+            continue
+        for fragment in english_fragments(sentence):
+            if fragment in rendered and fragment not in ENGLISH_ALLOWED_IN_CHINESE:
+                leaks.append((key, fragment))
+    assert not leaks, f"English sentences in the Chinese rendering: {leaks}"
+    assert i18n.MISSING == set(), f"keys that fell back to English: {sorted(i18n.MISSING)}"
+    assert "体检" in rendered and "处置效应" in rendered and "未到期" in rendered and "当时写的" in rendered
+
+
+def test_chinese_and_english_renderings_carry_the_same_numbers(demo):
+    from collections import Counter
+
+    from tests.test_english_golden import render_pages
+
+    english = dict(render_pages(demo, "en"))
+    chinese = dict(render_pages(demo, "zh-CN"))
+    assert list(english) == list(chinese)
+    different = []
+    for name in english:
+        if Counter(NUMBER.findall(english[name])) != Counter(NUMBER.findall(chinese[name])):
+            different.append((name, Counter(NUMBER.findall(english[name])) - Counter(NUMBER.findall(chinese[name])), Counter(NUMBER.findall(chinese[name])) - Counter(NUMBER.findall(english[name]))))
+    assert not different, f"numbers differ between the languages: {different}"
+    assert NUMBER.findall(english["facts.many"])  # the comparison is not vacuous: the sheet carries scores
+
+
+def test_chinese_facts_and_template_use_the_chinese_words_and_the_same_numbers():
+    from ledger_mirror.look import build_facts, fact_lines, template_summary
+    from ledger_mirror.schema import NoteFields
+
+    facts = build_facts(NoteFields.model_validate({"valence": "positive"}), _facts_table())
+    lines = fact_lines(facts, "zh-CN")
+    assert lines[0] == "你刚写的话，拆成格子：情绪好坏=正面" and lines[2] == "其中 4 笔是买入。"
+    assert lines[4] == "  7 天后：3 笔到期，2 笔对了，平均成绩 +0.7%，最差 -5.0%，最好 +5.0%。"
+    assert NUMBER.findall("\n".join(lines)) == NUMBER.findall(facts.sheet())
+    summary = template_summary(facts, "zh-CN")
+    assert summary.startswith("照你写的话看，你以前来过这里 6 次；7 天后：3 笔到期") and summary.endswith("最好 +3.0%。")
+    assert NUMBER.findall(summary) == NUMBER.findall(template_summary(facts))
+    none = build_facts(NoteFields.model_validate({"valence": "negative"}), _facts_table())
+    assert none.matched.empty and template_summary(none, "zh-CN") == "你的记录里还没有读起来像这一刻的时刻，所以暂时没有可以比较的。"
+    assert fact_lines(none, "zh-CN") == ["你刚写的话，拆成格子：情绪好坏=负面", "过去的相似时刻：你的记录里没有找到。"]

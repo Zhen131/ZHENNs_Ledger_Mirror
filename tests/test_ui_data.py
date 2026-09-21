@@ -279,3 +279,26 @@ def test_ui_refuses_to_point_real_side_files_at_the_repository(tmp_path, capsys)
         (demo / name).write_text("{}", encoding="utf-8")
     assert main(["ui", "--demo-dir", str(demo)]) == 2  # default --data-dir data/ lies inside the repository
     assert "refusing to run" in capsys.readouterr().err
+
+
+def test_chinese_variants_translate_the_words_and_keep_the_numbers(demo):
+    """The same functions in zh-CN: names, sides, sources and labels in Chinese; the machine values untouched."""
+    from ledger_mirror.ui import components
+
+    names = [c["name"] for c in checkup_cards(demo.indicators, "zh-CN")]
+    assert names == ["处置效应", "月换手率", "追高", "亏了之后加码", "排名效应", "回购效应"]
+    english = checkup_cards(demo.indicators)
+    for en, zh in zip(english, checkup_cards(demo.indicators, "zh-CN")):
+        assert (en["key"], en["n"], en["status"], en["reference"]) == (zh["key"], zh["n"], zh["status"], zh["reference"])
+        assert re.findall(r"[+-]?\d+(?:\.\d+)?%?", en["reading"] + en["subline"]) == re.findall(r"[+-]?\d+(?:\.\d+)?%?", zh["reading"] + zh["subline"])
+    rows = mirror_rows(demo.table, demo.notes, language="zh-CN")
+    assert set(rows["side"]) <= {"买入", "卖出"} and set(rows["source"]) == {"当时写的"}
+    assert set(rows["type"]) <= {"buy", "sell"} and set(rows["source_key"]) == {"at_the_time"}
+    assert rows["score_30d_text"].map(lambda t: bool(re.match(r"^[+-]\d+\.\d%$|^未到期$", t))).all()
+    assert (rows["valence"] == mirror_rows(demo.table, demo.notes)["valence"]).all()  # the field columns stay machine values
+    frame = quadrant_frame(demo.table, language="zh-CN")
+    assert list(frame["label"]) == ["正面 · 平静", "正面 · 激动", "负面 · 平静", "负面 · 激动"]
+    assert list(frame["n"]) == list(quadrant_frame(demo.table)["n"])
+    html = components.mirror_table_html(rows, language="zh-CN")
+    assert "买入" in html and "lm-pill-buy" in html and "<th>日期</th>" in html and "7 天" in html
+    assert "Buy" not in html and "not yet" not in html

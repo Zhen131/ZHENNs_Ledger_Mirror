@@ -88,6 +88,43 @@ and the summarizer exactly as `look` does, is never written to disk, and a
 missing Ollama becomes a one-line notice rather than an error. The server
 listens on `localhost` only, sends no usage statistics, and writes nothing.
 
+## Languages
+
+The pages speak English by default and Chinese on request (`--lang zh-CN`,
+or the switch at the bottom of the sidebar; the choice travels in the URL as
+`?lang=zh-CN` and is stored nowhere else). Every sentence the program writes
+lives in one table per language in `i18n.py`, keyed by area and element
+(`indicator.A3.subline`, `value.valence.positive`); `text(language, key)`
+reads it, the pages only lay out. What is translated: the sidebar, the page
+heads, the cards, table heads, the eight field names and every value they can
+take (display only — the data keeps `positive`, `cash_need`), the charts'
+axis and tooltip titles, the fact sheet, the fallback template, the
+disclaimer, and the errors. What is not: the trader's own sentences, asset
+symbols, numbers, dates, references, and the product's name.
+
+The model's input never changes with the language: the fact sheet it reads
+is always the English wording, and only when the interface is Chinese does
+the user message end with an instruction to write in Chinese. The facts are
+therefore computed first (`Facts.by_type`, per type and horizon: due, right,
+mean, worst, best) and worded afterwards, per language, by `fact_lines`; the
+advice guard and the template fallback work exactly as before, in the
+interface language.
+
+Guards, all offline (`tests/test_i18n.py`): every listed language has
+exactly the English keys; every key has the same placeholders in every
+language; English carries no Chinese character and Chinese carries a Chinese
+character in every value with a word in it (a short list of keys is the same
+everywhere on purpose: the product's name, `n = 3`); every field and every
+enum member in `schema.py` has a key; no English sentence from the table
+appears in the Chinese rendering of the sample and nothing falls back to
+English; the numbers extracted from the English and the Chinese rendering of
+every piece are the same multiset; and no user-visible sentence may be
+written literally in `ui/` (an `ast` scan with a short, reasoned allow-list).
+Behind all of them stands the golden file `tests/golden/ui_english_73022f7.txt`:
+every English sentence the pages rendered on the sample before the table
+existed, compared byte for byte on every run. Adding a language is one table
+and one entry in `LANGUAGES`; the guards say what is missing.
+
 ## Parameters
 
 - **Temperature 0** for extractor and checker: labelling must be

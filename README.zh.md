@@ -21,6 +21,7 @@
 - 01 批「数据地基」与 02 批「三层最小版」（人话识别、非决策过滤、回忆清单解析、六个指标、演示账本生成器与严格校验器、格子 v2、评测、镜子与找相似、离线开关）已合入 `main`。
 - 03 批「演示数据」：演示账本只在仓库外的私人目录里，一个字都不进 Git。
 - 04 批「演示界面」（`ledger-mirror ui`）已于 2026-09-21 经 04D 验收并合入 `main`；页 2 情绪四格图的分组方式与「另露两句非决策交易上的话」两件事待产品负责人拍板。
+- 05 批「中英文切换」在分支 `w17-05-i18n` 上（`--lang`、侧栏开关、中文表与守卫），等独立验收后再合并。
 - 用途：德布勒森大学 DEIK.AI Challenge 2026 Demo 赛，以及 *Introduction to NLP* 课程项目。
 
 ## 数据边界（最重要的一节）
@@ -99,7 +100,15 @@ ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo                   # 
 | Mirror（镜子） | 每笔有话的决策交易一行：日期、币、Buy/Sell、来源、原话、格子、7/30/90 天成绩；开关「Show all eight fields」；情绪四格条形图 | 不要 |
 | Look before you leap（下单前照一下） | 输入一句话 → 拆成格子 → 在记录里找相似 → 一段只陈述事实、末尾带免责声明的话；输入不存盘 | 要；Ollama 没开时本页提示，另两页照常 |
 
-页面只读命令行算好的东西（`compute_checkup`、`mirror_table`），不为屏幕单独算数；整页没有数量、价格、金额。样例上的截图在 `docs/img/`（`ui_checkup.png`、`ui_mirror.png`、`ui_look.png`）。
+页面只读命令行算好的东西（`compute_checkup`、`mirror_table`），不为屏幕单独算数；整页没有数量、价格、金额。样例上的截图在 `docs/img/`（`ui_checkup.png`、`ui_mirror.png`、`ui_look.png`；中文的页 1 是 `ui_checkup_zh.png`）。
+
+### 语言
+
+默认英文。`ledger-mirror ui --lang zh-CN` 一开就是中文；左侧栏底部的开关（`English | 中文`）随时切换。选过的语言记在网址里（`?lang=zh-CN`），换页、刷新、把网址复制到新标签页都不丢，不写进任何文件。
+
+切到中文后，程序写的每一个字都是中文：标题、卡片、表头、八个格子的名字和取值、事实单、页 3 那段话（要求本机模型用中文写；兜底模板和免责声明也是中文）。四样东西永远不翻：你自己写的原话、币名、数字和日期、文献出处（`Odean 1998`）。英文页面与加开关之前逐字节相同（`tests/golden/`）。Streamlit 自己的英文（右上角 `Running…`、输入框下的 `Press ⌘+Enter to apply`）和六张指标卡状态点的悬浮说明（与命令行共用的英文诊断句）本批不翻。
+
+给改代码的人：加一种语言 = 在 `src/ledger_mirror/i18n.py` 里加一张表、在 `LANGUAGES` 登记一行；`pytest tests/test_i18n.py` 会列出缺哪些键、哪个占位符不一致、哪句英文会漏到新语言的页面上。
 
 ## 仓库结构
 

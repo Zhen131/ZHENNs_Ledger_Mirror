@@ -97,7 +97,17 @@ The demo ledger passes the ledger's own import validation (`strict-check` re-imp
 | **Mirror** | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7 / 30 / 90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
 | **Look before you leap** | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer | Yes — if Ollama is not running, this page says so and the other two work as usual |
 
-`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--model` picks the Ollama model for page 3; `--port` (default 8501) and `--no-browser` are the only other options.
+`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--model` picks the Ollama model for page 3; `--lang`, `--port` (default 8501) and `--no-browser` are the only other options.
+
+### Language
+
+The pages open in English. `ledger-mirror ui --lang zh-CN` opens them in Chinese, and the switch at the bottom of the sidebar (`English | 中文`) changes the language at any time. The choice lives in the URL (`?lang=zh-CN`), so it survives a page change, a refresh and a copied link, and is written to no file.
+
+In Chinese, everything the program writes is Chinese: titles, cards, table heads, the field names and their values, the fact sheet, the paragraph on page 3 (the model is asked to write Chinese; the fallback template and the disclaimer are Chinese too). Four things are never translated: your own sentences, asset symbols, numbers and dates, and the references (`Odean 1998`). The English pages are byte-for-byte what they were before the switch existed (`tests/golden/`).
+
+For contributors: a new language is one more table in `src/ledger_mirror/i18n.py` plus one entry in `LANGUAGES`; `pytest tests/test_i18n.py` lists every key that is still missing, every placeholder that differs, and every English sentence that would leak through.
+
+![Check-up page in Chinese, on the fictional sample](docs/img/ui_checkup_zh.png)
 
 ![Mirror page](docs/img/ui_mirror.png)
 
@@ -141,7 +151,7 @@ Pre-alpha, built in September 2026 for the DEIK.AI Challenge 2026 demo round at 
 - The owner's own history has 463 trades over 22 months but only three sentences written at the time; the sentence layer starts the day you start writing. Seventeen recalled sentences, each tagged as recalled, fill the gap for the demo alongside the three written at the time.
 - Similar-moment matching is by field equality, not by meaning; fewer than three matches give dates only, never an average.
 - Excess return over the market is not computed; scores are raw price moves.
-- The model reads Chinese and English sentences; the interface is English.
+- The model reads Chinese and English sentences; the interface is English or Chinese (the `--lang` option and the sidebar switch). Streamlit's own words (`Running…`, `Press ⌘+Enter to apply`) and the indicators' diagnostic notes (the hover text under each card, shared with the command line) stay English.
 
 ## Repository layout
 
@@ -190,4 +200,4 @@ Global options: `--data-dir <dir>` (default `data/`) and `--offline` (use the ca
 | `make-demo <export> --k <k> --cash <usdt> --out <dir> [...]` | Build the masked demo ledger and verify it |
 | `mirror <backup> [--notes …] [--exclude …] [--fields …] [--charts-dir …]` | The mirror table, grouped scores, two charts |
 | `look <backup> "<thought>" [...]` | Similar moments → fact sheet → one paragraph |
-| `ui [backup] [--demo-dir …] [--port …] [--no-browser]` | The three pages |
+| `ui [backup] [--demo-dir …] [--lang en\|zh-CN] [--port …] [--no-browser]` | The three pages |

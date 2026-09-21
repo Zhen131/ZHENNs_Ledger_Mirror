@@ -27,6 +27,12 @@ SYSTEM = """You write a short mirror for a trader: a few plain sentences that re
 4. If the fact sheet says there are no similar past moments, say so in one sentence.
 5. End without any closing advice or encouragement."""
 
+# Appended to the user message when the interface is not in English. The fact
+# sheet the model reads stays English; only the language it answers in changes.
+WRITE_IN = {
+    "zh-CN": "Write the mirror in Simplified Chinese (简体中文). Keep every number, sign, percentage and date exactly as it appears in the fact sheet. Do not add a disclaimer; one is appended for you.",
+}
+
 FORBIDDEN = re.compile(
     r"\b(you should|should|consider|recommend|advice|advise|better to|avoid|wait for|good time|bad time|"
     r"you could buy|you could sell|time to buy|time to sell|now is)\b"
@@ -48,8 +54,10 @@ class Summarizer:
 
     def run(self, fact_sheet: str, fallback: str, language: str = DEFAULT_LANGUAGE) -> tuple[str, str]:
         """Returns (paragraph, source) where source is 'model' or 'template'.
-        ``language`` picks the closing disclaimer; the fact sheet is always English."""
+        ``language`` picks the language the model writes in and the closing disclaimer; the fact sheet is always English."""
         user = f"Fact sheet:\n{fact_sheet}\n\nWrite the mirror."
+        if language in WRITE_IN:
+            user += f"\n\n{WRITE_IN[language]}"
         draft = self.model.chat_text(self.name, SYSTEM, user, self.temperature).strip()
         if violates(draft):
             retry = user + "\n\nYour previous draft contained advice words (" + ", ".join(violates(draft)) + "). Rewrite it with facts only."

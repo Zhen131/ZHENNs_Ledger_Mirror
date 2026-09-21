@@ -329,3 +329,65 @@ def test_no_user_visible_english_literal_lives_outside_the_table():
     assert not offenders, "sentences outside the i18n table:\n" + "\n".join(offenders)
     assert len(ALLOWED_LITERALS) <= 10
     assert seen == set(ALLOWED_LITERALS), f"allowed literals no longer in ui/: {set(ALLOWED_LITERALS) - seen}"
+
+
+# ---------------------------------------------------------------- page 3 in Chinese: the model is asked to write Chinese, the guard still applies
+
+
+CHINESE_FIELDS = {
+    "extractor": {
+        "valence": "positive", "arousal": "activated", "expectation": "unstated", "intent": "buy", "reason": "gut", "horizon": "unstated",
+        "assets_mentioned": [], "summary_en": "It rose again; afraid of missing out, I am buying a little.",
+        "evidence": [{"field": "valence", "quote": "怕错过"}, {"field": "arousal", "quote": "追一点"}, {"field": "intent", "quote": "追一点"}, {"field": "reason", "quote": "怕错过"}],
+    },
+    "checker": {"supported": True, "reason": "fine"},
+}
+
+
+def _look_in_chinese(demo, monkeypatch, drafts: list[str]):
+    from ledger_mirror.agents.client import LocalModel
+    from ledger_mirror.ui.data import run_look
+
+    prompts: list[str] = []
+
+    def chat_text(self, agent, system, user, temperature, seed=7):
+        prompts.append(user)
+        return drafts.pop(0) if len(drafts) > 1 else drafts[0]
+
+    monkeypatch.setattr(LocalModel, "chat_json", lambda self, agent, system, user, schema, temperature, seed=7: CHINESE_FIELDS[agent])
+    monkeypatch.setattr(LocalModel, "chat_text", chat_text)
+    return run_look("又涨了，怕错过，追一点。", demo.table, language="zh-CN"), prompts
+
+
+def test_chinese_look_asks_for_chinese_and_keeps_the_model_paragraph(demo, monkeypatch):
+    from ledger_mirror.agents.summarizer import DISCLAIMER, WRITE_IN, violates
+    from ledger_mirror.ui.data import LookResult
+
+    result, prompts = _look_in_chinese(demo, monkeypatch, ["照你写的话看，这样的时刻你来过三次。那三次都没有对。"])
+    assert isinstance(result, LookResult) and result.source == "model"
+    assert result.paragraph == "照你写的话看，这样的时刻你来过三次。那三次都没有对。"
+    assert result.disclaimer == text("zh-CN", "look.disclaimer") == "这只是你自己过去记录的汇总，不是投资建议。"
+    assert result.fact_lines[0] == "你刚写的话，拆成格子：情绪好坏=正面、情绪强弱=激动、打算=买入、理由=直觉"
+    assert violates(result.paragraph) == [] and DISCLAIMER not in result.paragraph
+    assert len(prompts) == 1 and prompts[0].endswith(WRITE_IN["zh-CN"]) and prompts[0].startswith("Fact sheet:\nWhat you wrote just now, in fields:")
+
+
+def test_chinese_look_falls_back_to_the_chinese_template_when_the_model_advises(demo, monkeypatch):
+    from ledger_mirror.ui.data import LookResult
+
+    result, prompts = _look_in_chinese(demo, monkeypatch, ["建议这次别追。", "这次还是建议等等。"])
+    assert isinstance(result, LookResult) and result.source == "template" and len(prompts) == 2
+    assert result.paragraph.startswith("照你写的话看，你以前来过这里 3 次；7 天后：3 笔到期")
+    assert result.disclaimer == "这只是你自己过去记录的汇总，不是投资建议。"
+    assert "建议" not in result.paragraph
+
+
+def test_english_look_prompt_carries_no_extra_instruction(demo, monkeypatch):
+    from ledger_mirror.agents.client import LocalModel
+    from ledger_mirror.ui.data import run_look
+
+    prompts: list[str] = []
+    monkeypatch.setattr(LocalModel, "chat_json", lambda self, agent, system, user, schema, temperature, seed=7: CHINESE_FIELDS[agent])
+    monkeypatch.setattr(LocalModel, "chat_text", lambda self, agent, system, user, temperature, seed=7: prompts.append(user) or "You have been here before.")
+    result = run_look("又涨了，怕错过，追一点。", demo.table)
+    assert result.source == "model" and prompts[0].endswith("\n\nWrite the mirror.") and "简体中文" not in prompts[0]

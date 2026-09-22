@@ -195,8 +195,9 @@ NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?%?")
 # English that may stand inside a Chinese sentence: references are not translated (05A D-1c).
 ENGLISH_ALLOWED_IN_CHINESE = ("Barber & Odean",)
 # The status dot's hover text is the indicator's note from checkup.py — diagnostic English shared with the
-# command line, which this batch does not touch (05A D-1d); it is not part of the visible page.
-TOOLTIP = re.compile(r' title="[^"]*"')
+# command line, which this batch does not touch (05A D-1d); it is not part of the visible page. Only that
+# one span is exempt: a title attribute anywhere else is checked like any other text (05D S3).
+TOOLTIP = re.compile(r'(<span) title="[^"]*"(><span class="lm-dot )')
 
 
 def english_fragments(sentence: str, at_least: int = 12) -> list[str]:
@@ -222,7 +223,7 @@ def test_chinese_pages_leak_no_english_sentence_and_fall_back_nowhere(demo, monk
     from tests.test_english_golden import render_pages
 
     monkeypatch.setattr(i18n, "MISSING", set())
-    rendered = TOOLTIP.sub("", "\n".join(body for _, body in render_pages(demo, "zh-CN")))
+    rendered = TOOLTIP.sub(r"\1\2", "\n".join(body for _, body in render_pages(demo, "zh-CN")))
     leaks = []
     for key, sentence in EN.items():
         if key in SAME_IN_EVERY_LANGUAGE:
@@ -258,14 +259,31 @@ def test_chinese_facts_and_template_use_the_chinese_words_and_the_same_numbers()
     facts = build_facts(NoteFields.model_validate({"valence": "positive"}), _facts_table())
     lines = fact_lines(facts, "zh-CN")
     assert lines[0] == "你刚写的话，拆成格子：情绪好坏=正面" and lines[2] == "其中 4 笔是买入。"
-    assert lines[4] == "  7 天后：3 笔到期，2 笔对了，平均成绩 +0.7%，最差 -5.0%，最好 +5.0%。"
+    assert lines[4] == "  7 天后：3 笔到期，2 笔对了，平均成绩 +0.7%，最低 -5.0%，最高 +5.0%。"
     assert NUMBER.findall("\n".join(lines)) == NUMBER.findall(facts.sheet())
     summary = template_summary(facts, "zh-CN")
-    assert summary.startswith("照你写的话看，你以前来过这里 6 次；7 天后：3 笔到期") and summary.endswith("最好 +3.0%。")
+    assert summary.startswith("照你写的话看，你以前来过这里 6 次；7 天后：3 笔到期") and summary.endswith("最高 +3.0%。")
     assert NUMBER.findall(summary) == NUMBER.findall(template_summary(facts))
     none = build_facts(NoteFields.model_validate({"valence": "negative"}), _facts_table())
     assert none.matched.empty and template_summary(none, "zh-CN") == "你的记录里还没有读起来像这一刻的时刻，所以暂时没有可以比较的。"
     assert fact_lines(none, "zh-CN") == ["你刚写的话，拆成格子：情绪好坏=负面", "过去的相似时刻：你的记录里没有找到。"]
+
+
+def test_nothing_the_program_writes_trips_the_advice_guard():
+    """The guard that rejects a model paragraph must never reject the program's own words: no table value
+    but the disclaimer (whose point is the word "advice" / "建议") may match FORBIDDEN, and neither the fact
+    lines nor the fallback template may, in any language (05D P1: "最好" for best did)."""
+    from ledger_mirror.agents.summarizer import violates
+    from ledger_mirror.look import build_facts, fact_lines, template_summary
+    from ledger_mirror.schema import NoteFields
+
+    for language in LANGUAGES:
+        hits = {key: violates(value) for key, value in TABLES[language].items() if violates(value)}
+        assert set(hits) == {"look.disclaimer"}, f"{language}: table values that would be rejected as advice: {hits}"
+        for spec in ({"valence": "positive"}, {"valence": "positive", "arousal": "calm"}, {"valence": "negative"}):
+            facts = build_facts(NoteFields.model_validate(spec), _facts_table())
+            assert violates("\n".join(fact_lines(facts, language))) == [], (language, spec)
+            assert violates(template_summary(facts, language)) == [], (language, spec)
 
 
 # ---------------------------------------------------------------- no user-visible English literal outside the table

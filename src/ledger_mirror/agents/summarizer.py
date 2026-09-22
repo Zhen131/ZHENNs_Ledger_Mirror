@@ -29,8 +29,17 @@ SYSTEM = """You write a short mirror for a trader: a few plain sentences that re
 
 # Appended to the user message when the interface is not in English. The fact
 # sheet the model reads stays English; only the language it answers in changes.
+# The Chinese instruction is itself in Chinese: with the English one, the model's
+# first draft nearly always ended in a disclaimer of its own ("不构成投资建议"),
+# which the guard rightly rejects, so every paragraph on the page was a retry (05D
+# C3). It also names the words for best and worst, because "最好" is on the guard's
+# list and the model would otherwise pick it on its own (05D P1).
 WRITE_IN = {
-    "zh-CN": "Write the mirror in Simplified Chinese (简体中文). Keep every number, sign, percentage and date exactly as it appears in the fact sheet. Do not add a disclaimer; one is appended for you.",
+    "zh-CN": (
+        "用简体中文写这面镜子。不要写免责声明，不要写「仅供参考」「不构成投资建议」这类话，结尾那句程序会自己加。"
+        "数字、正负号、百分比、日期一律照事实单原样抄写，不要改成中文数字，不要改写日期格式。"
+        "best 写成「最高」，worst 写成「最低」；不要用「最好」这个词。"
+    ),
 }
 
 FORBIDDEN = re.compile(

@@ -132,6 +132,9 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-light-better .lm-light-level {{ color: {SUCCESS}; }}
 .lm-card .lm-light + .lm-mono {{ margin-top: 14px; }}
 
+/* ---- page 3's K-line chart: the lines under it (53B S-3) ---- */
+.lm-kline-note {{ font-size: 12.5px; color: {MUTED}; margin: 6px 2px 0 2px; line-height: 1.5; }}
+
 /* ---- accent card (the paragraph on page 3) ---- */
 .lm-accent-card {{ background: {ACCENT_SOFT}; border: 1px solid {BORDER}; border-radius: 20px; padding: 22px 26px; }}
 .lm-accent-card p {{ font-size: 16px; line-height: 1.6; color: {INK}; margin: 0 0 12px 0; }}

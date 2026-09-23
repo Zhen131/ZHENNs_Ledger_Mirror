@@ -21,7 +21,7 @@ def library_version() -> tuple[str, str]:
     lines = (LIBRARY_DIR / "VERSION").read_text(encoding="utf-8").splitlines()
     name, version = lines[0].split()
     file_name, algorithm, digest = lines[1].split()
-    assert name == "lightweight-charts" and file_name == LIBRARY_FILE.name and algorithm == "sha256", "unexpected VERSION file"
+    assert name == "lightweight-charts" and file_name == LIBRARY_FILE.name and algorithm == "sha256"
     return version, digest
 
 

@@ -31,8 +31,9 @@ ledger-mirror = "ledger_mirror.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-# TradingView Lightweight Charts (Apache-2.0), page 3's K-line chart: the JS file, LICENSE, NOTICE, VERSION
-"ledger_mirror.ui" = ["static/lightweight-charts/*"]
+# TradingView Lightweight Charts (Apache-2.0), page 3's K-line chart: the JS file, LICENSE, NOTICE, VERSION;
+# and the few lines that draw the chart with it
+"ledger_mirror.ui" = ["static/lightweight-charts/*", "static/kline_chart.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

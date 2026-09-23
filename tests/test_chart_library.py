@@ -35,7 +35,7 @@ def test_the_attribution_logo_is_on_by_default_in_this_build():
 
 def test_the_files_travel_with_the_package():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert config["tool"]["setuptools"]["package-data"]["ledger_mirror.ui"] == ["static/lightweight-charts/*"]
+    assert config["tool"]["setuptools"]["package-data"]["ledger_mirror.ui"] == ["static/lightweight-charts/*", "static/kline_chart.js"]
 
 
 def test_both_readmes_credit_the_library_and_link_tradingview():

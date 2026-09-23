@@ -9,13 +9,18 @@ of its own.
 
 from __future__ import annotations
 
+import json
 import math
 from html import escape
+from pathlib import Path
 
 import pandas as pd
 
 from ..i18n import DEFAULT_LANGUAGE, field_label, text, translator, value_label
+from .chartlib import library_js
 from .data import STATUS_NONE, STATUS_OK, STATUS_SMALL, EXTRA_FIELD_COLUMNS, SCORE_HORIZONS, score_text
+from .kline import ChartData, price_text
+from .theme import ACCENT_STRONG, BORDER, DANGER, FONT_STACK, MUTED, SHELL, SUCCESS
 
 STATUS_DOT = {STATUS_NONE: "lm-dot-none", STATUS_SMALL: "lm-dot-small"}
 STATUS_KEYS = {STATUS_OK: "status.ok", STATUS_SMALL: "status.small", STATUS_NONE: "status.none"}
@@ -256,8 +261,97 @@ def percent(value: float | None) -> str:
     return "—" if value is None else f"{value * 100:+.1f}%"
 
 
+# ---------------------------------------------------------------- page 3: the K-line chart (53B S-3)
+
+KLINE_GLUE = Path(__file__).resolve().parent / "static" / "kline_chart.js"
+KLINE_HEIGHT = 420  # CSS pixels; the width follows the page, a phone's too
+
+
+def _rgba(colour: str, alpha: float) -> str:
+    """A theme colour made lighter by transparency: the candles are a shade paler than the marks on them."""
+    red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({red}, {green}, {blue}, {alpha})"
+
+
+def _precision(candles: pd.DataFrame) -> int:
+    """Decimals on the price axis, as ``kline.price_text`` writes prices: 1 from a thousand, 2 from one, 4 significant below."""
+    if candles.empty:
+        return 2
+    size = abs(float(candles["close"].median()))
+    if size >= 1000:
+        return 1
+    if size >= 1 or size == 0:
+        return 2
+    return 3 - math.floor(math.log10(size))
+
+
+def moment_label(kind: str, price: float | None, language: str = DEFAULT_LANGUAGE) -> str:
+    """The words on the chosen moment's mark: ``Buy · 2,345.6``, ``Diary · leaning buy``."""
+    return text(language, f"kline.mark.{kind}", price=price_text(price))
+
+
+def kline_spec(chart: ChartData, language: str = DEFAULT_LANGUAGE) -> dict:
+    """What the chart's script reads: the candles, the marks, the price line, the colours. Plain JSON types only."""
+    precision = _precision(chart.candles)
+    return {
+        "candles": [
+            {"time": int(row.time), "open": float(row.open), "high": float(row.high), "low": float(row.low), "close": float(row.close)}
+            for row in chart.candles.itertuples()
+        ],
+        "marks": [
+            {"time": int(mark.time), "position": mark.position, "shape": mark.shape, "color": mark.color, "id": mark.id, "text": mark.text, "size": mark.size}
+            for mark in chart.marks
+        ],
+        "priceLine": {"price": float(chart.price), "color": ACCENT_STRONG} if chart.mode == "around" and chart.price is not None else None,
+        "intraday": chart.mode == "around",
+        "precision": precision,
+        "minMove": 10 ** -precision,
+        "locale": "zh-CN" if language == "zh-CN" else "en-US",
+        "font": FONT_STACK,
+        "colors": {
+            "background": SHELL,
+            "text": MUTED,
+            "grid": _rgba(BORDER, 0.45),
+            "border": BORDER,
+            "up": _rgba(SUCCESS, 0.42),
+            "down": _rgba(DANGER, 0.42),
+            "upEdge": _rgba(SUCCESS, 0.62),
+            "downEdge": _rgba(DANGER, 0.62),
+        },
+    }
+
+
+def _script_text(value: str) -> str:
+    """Text safe inside a <script> element: nothing in it can close the element."""
+    return value.replace("</", "<\\/")
+
+
+def kline_html(chart: ChartData, language: str = DEFAULT_LANGUAGE, height: int = KLINE_HEIGHT) -> str:
+    """The chart as one HTML document for an iframe: the library's text, the data, the script that draws it.
+    No ``src``, no ``href`` to fetch: everything is in the page, and nothing goes back to Python."""
+    data = _script_text(json.dumps(kline_spec(chart, language), ensure_ascii=False, separators=(",", ":")))
+    return (
+        '<!doctype html><html><head><meta charset="utf-8">'
+        f"<style>html,body{{margin:0;padding:0;background:{SHELL};overflow:hidden}}"
+        f"#kline{{position:relative;width:100%;height:{height}px}}"
+        f".lm-kline-corner{{position:absolute;top:6px;left:10px;z-index:3;font:600 11px/1 {FONT_STACK};"
+        f"letter-spacing:0.08em;color:{MUTED};pointer-events:none}}</style></head>"
+        '<body><div id="kline"><div class="lm-kline-corner">UTC</div></div>'
+        f"<script>{_script_text(library_js())}</script>"
+        f'<script type="application/json" id="kline-data">{data}</script>'
+        f"<script>{_script_text(KLINE_GLUE.read_text(encoding='utf-8'))}</script>"
+        "</body></html>"
+    )
+
+
+def kline_note(key: str, language: str = DEFAULT_LANGUAGE, **values: object) -> str:
+    """A line under (or instead of) the chart: the caption, the cap, no moment, no candles."""
+    return f'<p class="lm-kline-note">{escape(text(language, key, **values))}</p>'
+
+
 __all__ = [
     "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
     "field_rows_html", "hint", "indicator_grid", "light_badge", "look_byline", "look_result_html", "metric_grid", "mirror_headline_items",
     "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
+    "kline_html", "kline_note", "kline_spec", "moment_label",
 ]

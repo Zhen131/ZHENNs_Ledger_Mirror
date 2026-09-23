@@ -312,7 +312,7 @@ def test_the_light_in_chinese_carries_the_same_numbers_and_no_english_sentence(m
 # ---------------------------------------------------------------- no user-visible English literal outside the table
 
 
-UI_FILES = ("pages.py", "components.py", "charts.py", "app.py", "data.py")
+UI_FILES = ("pages.py", "components.py", "charts.py", "app.py", "data.py", "kline.py", "state.py", "chartlib.py")
 WORDS = re.compile(r"[A-Za-z]{2,}\s+[A-Za-z]{2,}")  # two words: a sentence, not a name
 KEY_SHAPED = re.compile(r"^[a-z0-9_]+(\.[A-Za-z0-9_]+)+$")
 HTML_TAG = re.compile(r"</?[a-z]+[\s>/]")  # a piece of markup, even when it does not start with "<"

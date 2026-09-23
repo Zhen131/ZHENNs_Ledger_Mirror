@@ -121,6 +121,17 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-dot-small {{ background: {ACCENT}; }}
 .lm-dot-none {{ background: {BORDER_STRONG}; }}
 
+/* ---- the light on page 3: a dot, the level's words, what it was compared with (52B S-6) ---- */
+.lm-light {{ display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }}
+.lm-light-dot {{ display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: {MUTED}; flex: none; }}
+.lm-light-level {{ font-size: 20px; font-weight: 700; color: {INK}; }}
+.lm-light-meta {{ font-size: 13px; color: {MUTED}; }}
+.lm-light-worse .lm-light-dot {{ background: {DANGER}; }}
+.lm-light-worse .lm-light-level {{ color: {DANGER}; }}
+.lm-light-better .lm-light-dot {{ background: {SUCCESS}; }}
+.lm-light-better .lm-light-level {{ color: {SUCCESS}; }}
+.lm-card .lm-light + .lm-mono {{ margin-top: 14px; }}
+
 /* ---- accent card (the paragraph on page 3) ---- */
 .lm-accent-card {{ background: {ACCENT_SOFT}; border: 1px solid {BORDER}; border-radius: 20px; padding: 22px 26px; }}
 .lm-accent-card p {{ font-size: 16px; line-height: 1.6; color: {INK}; margin: 0 0 12px 0; }}

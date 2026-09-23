@@ -204,6 +204,10 @@ EN: dict[str, str] = {
     "look.disclaimer": "This is a summary of your own past records, not investment advice.",
     "look.error.empty": "Write down what you are thinking first; the box is empty.",
     "look.error.ollama_down": "Ollama is not running on this machine. Start it with ollama serve and try again.",
+    "look.light.meta": "against all your {kind} · {days}-day score",
+    "journal.title": "Only written, never ordered",
+    "journal.sub": "Diary entries that read like this one, scored as if you had acted on them; counted apart from your trades.",
+    "journal.light.meta": "against all your {kind} · {days}-day score",
     # ---- the fact sheet (the English one is also what the model reads)
     "facts.now": "What you wrote just now, in fields: {fields}",
     "facts.now_nothing": "nothing the fields can hold",
@@ -421,6 +425,10 @@ ZH: dict[str, str] = {
     "look.disclaimer": "这只是你自己过去记录的汇总，不是投资建议。",
     "look.error.empty": "先把你在想的写下来；框里是空的。",
     "look.error.ollama_down": "这台电脑上的 Ollama 没有在运行。用 ollama serve 启动它，再试一次。",
+    "look.light.meta": "和你平时所有的{kind}比 · 看 {days} 天",
+    "journal.title": "只写没下单的日记",
+    "journal.sub": "读起来像这句话的日记，按「如果照着做了」打分；和交易分开算。",
+    "journal.light.meta": "和你平时所有{kind}比 · 看 {days} 天",
     # ---- the fact sheet (shown only; the model always reads the English one)
     "facts.now": "你刚写的话，拆成格子：{fields}",
     "facts.now_nothing": "没有一格能装下",

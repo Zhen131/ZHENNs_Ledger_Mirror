@@ -203,6 +203,37 @@ def facts_html(lines: list[str]) -> str:
     return f'<pre class="lm-mono">{escape(chr(10).join(lines))}</pre>'
 
 
+# the light's colour follows its level; the words are always there too, so the colour is never the only signal
+LIGHT_CLASS = {"worse": "lm-light-worse", "better": "lm-light-better"}
+
+
+def light_badge(level: str, kind: str, days: int, area: str = "look", language: str = DEFAULT_LANGUAGE) -> str:
+    """A dot, the level's fixed words, and what it was compared with at which horizon.
+    ``area`` is ``look`` for the trades' light, ``journal`` for the diary's."""
+    t = translator(language)
+    kind_words = t(f"{'journal' if area == 'journal' else 'verdict'}.kind.{kind}")
+    return (
+        f'<div class="lm-light {LIGHT_CLASS.get(level, "lm-light-neutral")}"><span class="lm-light-dot"></span>'
+        f'<span class="lm-light-level">{escape(t(f"verdict.level.{level}"))}</span>'
+        f'<span class="lm-light-meta">{escape(t(f"{area}.light.meta", kind=kind_words, days=days))}</span></div>'
+    )
+
+
+def look_result_html(result, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """Page 3's result, top to bottom: the main light; the fields; the facts; the diary's card when a diary
+    was given (with its own light); the paragraph. ``result`` is a ``LookResult``."""
+    pieces = []
+    if result.light is not None:
+        pieces.append(f'<div class="lm-card lm-light-card">{light_badge(result.light.level, result.light.kind, result.light.days, "look", language)}</div>')
+    pieces.append(card_for("look.fields", field_rows_html(result.field_rows, language), language))
+    pieces.append(card_for("look.facts", facts_html(result.fact_lines), language))
+    if result.journal_lines is not None:
+        badge = light_badge(result.journal_light.level, result.journal_light.kind, result.journal_light.days, "journal", language) if result.journal_light is not None else ""
+        pieces.append(card_for("journal", badge + facts_html(result.journal_lines), language))
+    pieces.append(accent_card(result.paragraph, result.disclaimer, look_byline(result.source, result.seconds, language)))
+    return pieces
+
+
 def accent_card(paragraph: str, disclaimer: str, byline: str) -> str:
     paragraphs = "".join(f"<p>{escape(part.strip())}</p>" for part in paragraph.split("\n\n") if part.strip())
     return (
@@ -227,6 +258,6 @@ def percent(value: float | None) -> str:
 
 __all__ = [
     "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
-    "field_rows_html", "hint", "indicator_grid", "look_byline", "metric_grid", "mirror_headline_items", "mirror_table_html",
-    "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
+    "field_rows_html", "hint", "indicator_grid", "light_badge", "look_byline", "look_result_html", "metric_grid", "mirror_headline_items",
+    "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
 ]

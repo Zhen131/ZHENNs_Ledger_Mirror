@@ -59,6 +59,5 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
     if isinstance(result, LookError):
         st.warning(result.message)
         return
-    st.html(components.card_for("look.fields", components.field_rows_html(result.field_rows, language), language))
-    st.html(components.card_for("look.facts", components.facts_html(result.fact_lines), language))
-    st.html(components.accent_card(result.paragraph, result.disclaimer, components.look_byline(result.source, result.seconds, language)))
+    for piece in components.look_result_html(result, language):  # the main light, fields, facts, the diary (if given), the paragraph
+        st.html(piece)

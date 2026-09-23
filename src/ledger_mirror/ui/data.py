@@ -422,6 +422,8 @@ class LookResult:
     seconds: float
     matched: int
     journal_lines: list[str] | None = None  # the diary's block; None when no diary was given
+    light: object | None = None  # ``verdict.Light``: the main light (level, kind, days)
+    journal_light: object | None = None  # the diary's main light; None when no diary was given
 
 
 @dataclass
@@ -475,4 +477,6 @@ def run_look(
         seconds=seconds,
         matched=int(len(look.facts.matched)),
         journal_lines=look.journal_lines(language) if journal is not None else None,
+        light=look.light,
+        journal_light=look.journal.light if look.journal is not None else None,
     )

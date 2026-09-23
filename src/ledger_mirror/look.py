@@ -13,9 +13,10 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .i18n import DEFAULT_LANGUAGE, field_label, translator, value_label
+from .i18n import DEFAULT_LANGUAGE, field_label, text, translator, value_label
 from .mirror import MIN_GROUP, spoken
 from .schema import NoteFields
+from .verdict import KINDS, Light, horizon_said, light_days, lights_for, main_kind
 
 MATCH_FIELDS = ("valence", "arousal", "intent", "reason", "expectation")
 
@@ -173,6 +174,17 @@ class Look:
     days: int  # how many days on the light looks
     said: str | None  # the horizon the thought states, None when it states none
     extra: dict[str, HorizonFacts] = field(default_factory=dict)  # per type, the light's horizon when it is not 7, 30 or 90
+    lights: dict[str, Light] = field(default_factory=dict)  # one per type: the similar ones against your usual
+    main: str = "buy"  # the type whose light is the main one
+
+    @property
+    def light(self) -> Light:
+        return self.lights[self.main]
+
+    def shown(self) -> list[str]:
+        """The types whose usual and verdict the sheet states: those among the matches, and the main one."""
+        present = set(self.facts.matched["type"]) if not self.facts.matched.empty else set()
+        return [kind for kind in KINDS if kind in present or kind == self.main]
 
     def lines(self, language: str = DEFAULT_LANGUAGE) -> list[str]:
         return fact_lines(self.facts, language) + verdict_lines(self, language)
@@ -190,11 +202,12 @@ def _horizon_facts(scores: pd.Series) -> HorizonFacts | None:
 
 def build_look(now: NoteFields, table: pd.DataFrame) -> Look:
     """``build_facts`` as it always was, then the light: how far ahead it looks and, when that is
-    1 or 120 days, the similar trades' numbers at that horizon."""
-    from .verdict import horizon_said, light_days
-
+    1 or 120 days, the similar trades' numbers at that horizon; one light per type; the main one."""
     facts = build_facts(now, table)
     look = Look(facts=facts, days=light_days(now), said=horizon_said(now))
+    look.lights = lights_for(facts.matched, table, look.days)
+    similar = facts.matched["type"].value_counts().to_dict() if not facts.matched.empty else {}
+    look.main = main_kind(now, similar)
     column = f"score_{look.days}d"
     if look.days not in facts.horizons and column in facts.matched:
         for trade_type in facts.by_type:
@@ -205,7 +218,8 @@ def build_look(now: NoteFields, table: pd.DataFrame) -> Look:
 
 
 def verdict_lines(look: Look, language: str = DEFAULT_LANGUAGE) -> list[str]:
-    """The light's lines, worded in ``language``: how far it looks and why; the extra horizon's numbers."""
+    """The light's lines, worded in ``language``: how far it looks and why; the extra horizon's numbers;
+    per type your usual and the verdict."""
     t = translator(language)
     if look.said is None:
         lines = [t("verdict.days.unsaid", days=look.days)]
@@ -216,4 +230,33 @@ def verdict_lines(look: Look, language: str = DEFAULT_LANGUAGE) -> list[str]:
         if h is not None:
             lines.append(t("verdict.extra", kind=t(f"verdict.kind.{trade_type}"), days=look.days, due=h.due, right=h.right,
                            mean=_pct(h.mean), worst=_pct(h.worst), best=_pct(h.best)))
+    for kind in look.shown():
+        lines += light_lines(look.lights[kind], t(f"verdict.kind.{kind}"), "verdict", language)
     return lines
+
+
+def _share(right: int, due: int) -> str:
+    return f"{right / due * 100:.1f}%"
+
+
+def light_lines(light: Light, kind: str, area: str, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """Two lines for one light: your usual at its horizon, then the verdict in its fixed words.
+    ``kind`` is already worded; ``area`` picks the trades' keys (``verdict``) or the diary's (``journal``)."""
+    t = translator(language)
+    usual = light.usual
+    if usual.due == 0:
+        first = t(f"{area}.usual_none", kind=kind, days=light.days)
+    else:
+        first = t(f"{area}.usual", kind=kind, days=light.days, due=usual.due, right=usual.right, share=_share(usual.right, usual.due), mean=_pct(usual.mean))
+    return [first, t(f"{area}.line", kind=kind, level=t(f"verdict.level.{light.level}"))]
+
+
+def verdict_sentence(look: Look, language: str = DEFAULT_LANGUAGE) -> str:
+    """One sentence with the main light, in its fixed words: what the template ends with."""
+    t = translator(language)
+    return t("verdict.sentence", days=look.days, kind=t(f"verdict.kind.{look.main}"), level=t(f"verdict.level.{look.light.level}"))
+
+
+def look_template(look: Look, language: str = DEFAULT_LANGUAGE) -> str:
+    """The model-free paragraph: ``template_summary`` exactly as before, then the main light's sentence."""
+    return template_summary(look.facts, language) + text(language, "punct.sentence") + verdict_sentence(look, language)

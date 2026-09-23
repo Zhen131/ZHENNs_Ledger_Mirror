@@ -433,7 +433,7 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     from ..agents.client import DEFAULT_MODEL, LocalModel
     from ..agents.pipeline import ExtractionPipeline
     from ..agents.summarizer import Summarizer, disclaimer
-    from ..look import build_look, template_summary
+    from ..look import build_look, look_template
 
     thought = (thought or "").strip()
     if not thought:
@@ -443,7 +443,7 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     try:
         run = ExtractionPipeline(model).run(thought)
         look = build_look(run.fields, table)  # the sheet the model reads is English whatever the interface language
-        paragraph, source = Summarizer(model).run(look.sheet(), template_summary(look.facts, language), language)
+        paragraph, source = Summarizer(model).run(look.sheet(), look_template(look, language), language)
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
         return LookError(text(language, "look.error.ollama_down"), detail=str(error))
     seconds = time.perf_counter() - started

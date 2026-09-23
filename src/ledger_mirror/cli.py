@@ -215,15 +215,19 @@ def main(argv: list[str] | None = None) -> int:
         from .agents.client import DEFAULT_MODEL, LocalModel
         from .agents.pipeline import ExtractionPipeline
         from .agents.summarizer import Summarizer
-        from .look import build_look, template_summary
+        from .i18n import text
+        from .look import build_look, look_template
 
         model = LocalModel(model=args.model or DEFAULT_MODEL)
         run = ExtractionPipeline(model).run(args.thought)
         look = build_look(run.fields, table)
         print("Fields:", run.fields.model_dump_json(exclude={"evidence", "summary_en"}))
         print("\nFact sheet:\n" + look.sheet())
-        paragraph, source = Summarizer(model).run(look.sheet(), template_summary(look.facts))
+        paragraph, source = Summarizer(model).run(look.sheet(), look_template(look))
         print(f"\nMirror ({source}):\n{paragraph}")
+        light = look.light
+        print(f"\nLight ({look.main}, {look.days}-day scores): {text('en', f'verdict.level.{light.level}')} "
+              f"— similar due {light.group_due}, right {light.group_right}; usual due {light.usual.due}, right {light.usual.right}")
         return 0
 
     return 1

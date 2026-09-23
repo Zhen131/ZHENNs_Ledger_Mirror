@@ -228,10 +228,20 @@ EN: dict[str, str] = {
     "verdict.kind.buy": "buys",
     "verdict.kind.sell": "sells",
     "verdict.extra": "{days}-day scores of the {kind}: {due} due, {right} turned out right, mean score {mean}, worst {worst}, best {best}.",
+    "verdict.usual": "Your usual {kind}: {due} with a {days}-day score, {right} turned out right ({share}), mean score {mean}.",
+    "verdict.usual_none": "Your usual {kind}: none has a {days}-day score yet.",
+    "verdict.line": "Verdict for {kind}: {level}.",
+    # the four levels in fixed words: the page, the fact sheet, the template and the summarizer's guard all use these
+    "verdict.level.worse": "worse than your usual",
+    "verdict.level.better": "better than your usual",
+    "verdict.level.no_difference": "no clear difference from your usual",
+    "verdict.level.too_few": "too few to judge",
+    "verdict.sentence": "Compared by the {days}-day score with all your {kind}: {level}.",
     # ---- punctuation that differs between languages (no word in it, so the Chinese guard does not ask for a Chinese character)
     "punct.list": ", ",  # between the items of a list: field=value pairs, dates
     "punct.clause": " ",  # between the clauses of the template paragraph
     "punct.end": ".",  # the template paragraph's full stop
+    "punct.sentence": " ",  # between two sentences: the template paragraph and the light's sentence after it
 }
 
 # Simplified Chinese. Terms follow the batch documents (02A, 04A, 05A) and README.zh.md:
@@ -420,10 +430,19 @@ ZH: dict[str, str] = {
     "verdict.kind.buy": "买入",
     "verdict.kind.sell": "卖出",
     "verdict.extra": "{kind}的 {days} 天成绩：{due} 笔到期，{right} 笔对了，平均成绩 {mean}，最低 {worst}，最高 {best}。",
+    "verdict.usual": "你平时的{kind}：{days} 天到期 {due} 笔，对 {right} 笔（{share}），平均成绩 {mean}。",
+    "verdict.usual_none": "你平时的{kind}：还没有一笔到了 {days} 天。",
+    "verdict.line": "{kind}的结论：{level}。",
+    "verdict.level.worse": "比平时差",
+    "verdict.level.better": "比平时好",
+    "verdict.level.no_difference": "看不出差别",
+    "verdict.level.too_few": "次数太少，不下结论",
+    "verdict.sentence": "按 {days} 天成绩，和你所有的{kind}比：{level}。",
     # ---- punctuation
     "punct.list": "、",
     "punct.clause": "；",
     "punct.end": "。",
+    "punct.sentence": "",
 }
 
 TABLES: dict[str, dict[str, str]] = {"en": EN, "zh-CN": ZH}

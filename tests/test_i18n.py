@@ -274,8 +274,9 @@ def test_nothing_the_program_writes_trips_the_advice_guard():
     but the disclaimer (whose point is the word "advice" / "建议") may match FORBIDDEN, and neither the fact
     lines nor the fallback template may, in any language (05D P1: "最好" for best did)."""
     from ledger_mirror.agents.summarizer import violates
-    from ledger_mirror.look import build_facts, fact_lines, template_summary
+    from ledger_mirror.look import build_facts, fact_lines, look_template, template_summary, verdict_lines
     from ledger_mirror.schema import NoteFields
+    from tests.test_verdict import looks_at_every_level
 
     for language in LANGUAGES:
         hits = {key: violates(value) for key, value in TABLES[language].items() if violates(value)}
@@ -284,6 +285,28 @@ def test_nothing_the_program_writes_trips_the_advice_guard():
             facts = build_facts(NoteFields.model_validate(spec), _facts_table())
             assert violates("\n".join(fact_lines(facts, language))) == [], (language, spec)
             assert violates(template_summary(facts, language)) == [], (language, spec)
+        # the light's lines and the template with the light's sentence after it (52B S-2), at every level
+        for look in looks_at_every_level():
+            assert violates("\n".join(verdict_lines(look, language))) == [], (language, look.light.level)
+            assert violates(look_template(look, language)) == [], (language, look.light.level)
+
+
+def test_the_light_in_chinese_carries_the_same_numbers_and_no_english_sentence(monkeypatch):
+    """The new lines and the template's new sentence (52B S-2) under the same two guards as the pages."""
+    from collections import Counter
+
+    from ledger_mirror.look import look_template, verdict_lines
+    from tests.test_verdict import looks_at_every_level
+
+    monkeypatch.setattr(i18n, "MISSING", set())
+    for look in looks_at_every_level():
+        english = "\n".join(verdict_lines(look)) + "\n" + look_template(look)
+        chinese = "\n".join(verdict_lines(look, "zh-CN")) + "\n" + look_template(look, "zh-CN")
+        assert Counter(NUMBER.findall(english)) == Counter(NUMBER.findall(chinese)), look.light.level
+        leaks = [(key, fragment) for key, sentence in EN.items() if key not in SAME_IN_EVERY_LANGUAGE for fragment in english_fragments(sentence) if fragment in chinese]
+        assert not leaks, f"English in the Chinese light lines: {leaks}"
+        assert HAN.search(chinese) and text("zh-CN", f"verdict.level.{look.light.level}") in chinese
+    assert i18n.MISSING == set()
 
 
 # ---------------------------------------------------------------- no user-visible English literal outside the table

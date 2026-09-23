@@ -367,6 +367,39 @@ def focus_line(moment, language: str = DEFAULT_LANGUAGE) -> str:
     return f'<div class="lm-kline-focus"><strong>{escape(head)}</strong>' + (f"<span>{escape(words)}</span>" if words else "") + "</div>"
 
 
+# ---------------------------------------------------------------- the crowd's mood (54B S-3)
+
+
+def mood_text(mood, language: str = DEFAULT_LANGUAGE) -> str:
+    """``Greed 71`` / ``贪婪 71``: the provider's level in the interface language and the day's number; for a day
+    the index lacks, the language's "none"."""
+    if mood is None:
+        return text(language, "crowd.none")
+    return f"{text(language, f'crowd.level.{mood.level}')} {mood.value}"
+
+
+def crowd_tag(mood, today, language: str = DEFAULT_LANGUAGE) -> str:
+    """The small tag by the main light: today's crowd, or — when the cache stops earlier — the last day's, dated."""
+    t = translator(language)
+    if mood.day == today:
+        label = t("crowd.today", mood=mood_text(mood, language))
+    else:
+        label = t("crowd.on_day", day=f"{mood.day.month}-{mood.day.day}", mood=mood_text(mood, language))
+    return f'<div class="lm-crowd-tag" title="{escape(t("crowd.source"))}"><span class="lm-crowd-dot lm-crowd-{mood.level}"></span>{escape(label)}</div>'
+
+
+def crowd_that_day(mood, language: str = DEFAULT_LANGUAGE) -> str:
+    """Under the chart around one moment: the crowd's mood of its UTC date."""
+    return f'<p class="lm-kline-note">{escape(text(language, "crowd.that_day", mood=mood_text(mood, language)))}</p>'
+
+
+def with_crowd(rows: pd.DataFrame, moments: list, index, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
+    """The list's rows with one more column, the crowd that day, before the words."""
+    frame = rows.copy()
+    frame.insert(frame.columns.get_loc("words"), "crowd", [mood_text(index.on(m.at), language) for m in moments])
+    return frame
+
+
 # ---------------------------------------------------------------- page 3: the similar moments' list (53B S-4)
 
 WORDS_SHOWN = 40  # characters of your words in a row; the whole sentence is under the chart once the row is picked
@@ -406,5 +439,5 @@ __all__ = [
     "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
     "field_rows_html", "hint", "indicator_grid", "light_badge", "look_byline", "look_result_html", "metric_grid", "mirror_headline_items",
     "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
-    "focus_line", "simulated_banner", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
+    "crowd_tag", "crowd_that_day", "focus_line", "mood_text", "simulated_banner", "with_crowd", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
 ]

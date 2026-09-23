@@ -1,7 +1,7 @@
 """The crowd's mood in the data layer (54B S-2, P-4): with a cache under the data directory every trade and
 every diary entry gets the mood of its UTC date (none counted); without one nothing is there. The mood never
 reaches the look: the fact sheet the model reads, the similar moments and the lights are the same with and
-without it. A made-up cache (every day of 2024-12 .. 2026-09 but one, a level cycling through the five
+without it. A made-up cache (every day from 2024-12-01 but one, a level cycling through the five
 names) — its numbers mean nothing; they only make every date checkable by hand."""
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ def made_up_value(day: date) -> int:
     return day.toordinal() % 101
 
 
-def write_made_up_cache(data_dir) -> None:
-    days = [date(2024, 12, 1) + timedelta(days=i) for i in range(700)]
+def write_made_up_cache(data_dir, until: date = date(2026, 10, 30)) -> None:
+    days = [date(2024, 12, 1) + timedelta(days=i) for i in range((until - date(2024, 12, 1)).days + 1)]
     rows = [{"date": d.isoformat(), "value": made_up_value(d), "classification": NAMES[d.toordinal() % 5]} for d in days if d != GAP]
     crowd.write_cache(pd.DataFrame(rows, columns=crowd.CACHE_COLUMNS), data_dir)
 

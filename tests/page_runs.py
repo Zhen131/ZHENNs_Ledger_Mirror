@@ -45,9 +45,14 @@ def scripted_model() -> None:
     LocalModel.chat_text = chat_text
 
 
-def stage(folder: Path, language: str = "zh-CN") -> None:
+def stage(folder: Path, language: str = "zh-CN", crowd_until=None) -> None:
+    """The sample with its diary on fake candles; with ``crowd_until`` (a date) a made-up crowd cache up to that day."""
     from ledger_mirror.ui.data import load_demo
 
+    if crowd_until is not None:
+        from tests.test_crowd_data import write_made_up_cache
+
+        write_made_up_cache(folder, crowd_until)
     fetcher = CountingFetcher(linear_candles)
     store = CandleStore(folder, fetchers={"binance": fetcher, "okx": fetcher})
     write_fields(folder / "notes_fields.jsonl", load_backup(SAMPLE))
@@ -180,23 +185,56 @@ def banner_on_every_page(name: str, *extra: str) -> list[dict]:
     return seen_pages
 
 
+def crowd_on_page_three(until) -> list[dict]:
+    """Page 3 with a made-up crowd cache up to ``until``, in both languages: the tag by the main light (and
+    whether it shares a row with it), the list's columns and rows, the line under the chart around a trade."""
+    from streamlit.testing.v1 import AppTest
+
+    seen_pages = []
+    with tempfile.TemporaryDirectory() as folder:
+        stage(Path(folder), crowd_until=until)
+        for language in ("zh-CN", "en"):
+            STAGE["language"] = language
+            at = AppTest.from_function(look_page, default_timeout=60)
+            at.run()
+            at.text_area(key=THOUGHT_KEY).input(NOTE)
+            at.button[0].click().run()
+            bodies = [element.proto.body for element in at.get("html")]
+            tags = [b for b in bodies if b.startswith('<div class="lm-crowd-tag"')]
+            columns = [c for c in at.get("column") if any(getattr(ch, "type", "") == "html" and ch.proto.body.startswith('<div class="lm-card lm-light-card"') for ch in c.children.values())]
+            beside = bool(columns) and any(getattr(ch, "type", "") == "html" and ch.proto.body.startswith('<div class="lm-crowd-tag"')
+                                           for column in at.get("column") for ch in column.children.values())
+            frames = {frame.key.split("_")[1]: frame.value for frame in at.get("dataframe")}
+            pick_row(at, "moments_trades_", 0)
+            after = [element.proto.body for element in at.get("html")]
+            seen_pages.append({
+                "language": language, "calls": len(CALLS), "exception": [str(e.value) for e in at.exception], "tags": tags, "beside": beside,
+                "columns": {name: list(frame.columns) for name, frame in frames.items()},
+                "crowd": {name: list(frame["crowd"]) if "crowd" in frame else None for name, frame in frames.items()},
+                "that_day": [b for b in after if "人群：" in b or "Crowd that day" in b],
+            })
+    return seen_pages
+
+
 SCENARIOS = {"keeps_the_look": keeps_the_look, "clicks_around": clicks_around}
 APP_SCENARIOS = {
     "banner_simulated": lambda: banner_on_every_page("simulated-ledger-backup-v3.json"),
     "banner_sample": lambda: banner_on_every_page("sample_backup.json"),
     "banner_demo": lambda: banner_on_every_page("demo-ledger-backup-v3.json"),
     "banner_flag": lambda: banner_on_every_page("sample_backup.json", "--simulated"),
+    "crowd_today": lambda: crowd_on_page_three(FIXED_NOW.date()),
+    "crowd_earlier": lambda: crowd_on_page_three(FIXED_NOW.date().replace(day=1)),
 }
 
 
 def main(argv: list[str]) -> int:
     from streamlit.testing.v1 import AppTest
 
+    sys.modules["tests.page_runs"] = sys.modules[__name__]  # run as __main__: the page script must see this STAGE
+    scripted_model()  # never the real model, whatever the scenario
     if argv[0] in APP_SCENARIOS:
         print(json.dumps(APP_SCENARIOS[argv[0]](), ensure_ascii=False))
         return 0
-    sys.modules["tests.page_runs"] = sys.modules[__name__]  # run as __main__: the page script must see this STAGE
-    scripted_model()
     with tempfile.TemporaryDirectory() as folder:
         stage(Path(folder))
         at = AppTest.from_function(look_page, default_timeout=60)

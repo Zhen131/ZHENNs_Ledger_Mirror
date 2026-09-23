@@ -10,12 +10,13 @@ afterwards reruns the page without asking the model again (53B S-0)."""
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import partial
 
 import pandas as pd
 import streamlit as st
 
+from ..crowd import CrowdIndex
 from ..i18n import DEFAULT_LANGUAGE, translator
 from ..prices import CANDLE_COLUMNS
 from . import charts, components, kline
@@ -83,13 +84,17 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
     pieces = components.look_result_html(result, language)  # the main light, fields, facts, the diary (if given), the paragraph
     light = pieces.pop(0) if result.light is not None else None
     fields, rest = pieces[0], pieces[1:]
-    if light is not None:
+    if light is not None and data.crowd is not None:  # the crowd's mood by the main light (54B); without a cache, the page is 53's
+        light_col, crowd_col = st.columns([5, 1.6], vertical_alignment="center")
+        light_col.html(light)
+        crowd_col.html(components.crowd_tag(data.crowd.latest(), data.now.astimezone(timezone.utc).date(), language))
+    elif light is not None:
         st.html(light)
     if result.moments is not None:
         chart = chart_state(st.session_state, st.session_state[SHOWN_KEY], result)
         look_id = hashlib.sha1(repr(chart.look).encode("utf-8")).hexdigest()[:10]
         look_chart(data, result.moments, chart, look_id, language)
-        look_list(result.moments, chart, look_id, language)
+        look_list(result.moments, chart, look_id, language, data.crowd)
     for piece in rest:  # the facts, the diary's card, the paragraph
         st.html(piece)
     with st.expander(t("look.fields.title"), expanded=False):
@@ -177,18 +182,23 @@ def look_chart(data: DemoData, moments: Moments, chart: ChartState, look_id: str
             st.iframe(components.kline_html(drawn, language), height=components.KLINE_HEIGHT)
         if focused is not None:
             st.html(components.focus_line(focused, language))
+            if data.crowd is not None:
+                st.html(components.crowd_that_day(data.crowd.on(focused.at), language))
         if drawn.capped:
             st.html(components.kline_note("kline.capped", language, total=drawn.total, shown=len(drawn.marks)))
         st.html(components.kline_note("kline.caption", language))
 
 
-def look_list(moments: Moments, chart: ChartState, look_id: str, language: str) -> None:
-    """Two tabs, the trades and the diary, newest first; picking a row moves the chart (``_on_row``)."""
+def look_list(moments: Moments, chart: ChartState, look_id: str, language: str, crowd: CrowdIndex | None = None) -> None:
+    """Two tabs, the trades and the diary, newest first; picking a row moves the chart (``_on_row``).
+    With the crowd's cache, one more column: the crowd that day."""
     t = translator(language)
     names = [name for name in LISTS if name == "trades" or moments.journal is not None]
     if not any(listed(moments, name) for name in names):
         return
     headers = components.moment_headers(moments.days, language)
+    if crowd is not None:
+        headers = {**headers, "crowd": t("moments.col.crowd")}
     config = {name: st.column_config.TextColumn(label, width="large" if name == "words" else None) for name, label in headers.items()}
     asset_key, mode_key = f"kline_asset_{look_id}", f"kline_mode_{look_id}"
     with st.container(key="card_moments"):
@@ -201,7 +211,10 @@ def look_list(moments: Moments, chart: ChartState, look_id: str, language: str) 
                     st.html(components.kline_note("moments.empty", language))
                     continue
                 key = f"moments_{name}_{look_id}_{chart.nonce}"
+                shown = components.moment_rows(rows, language)
+                if crowd is not None:
+                    shown = components.with_crowd(shown, rows, crowd, language)
                 st.dataframe(
-                    components.moment_rows(rows, language), key=key, on_select=partial(_on_row, chart, name, key, moments, asset_key, mode_key),
+                    shown, key=key, on_select=partial(_on_row, chart, name, key, moments, asset_key, mode_key),
                     selection_mode="single-row", hide_index=True, column_config=config, height=LIST_HEIGHT if len(rows) > LIST_ROWS else "auto",
                 )

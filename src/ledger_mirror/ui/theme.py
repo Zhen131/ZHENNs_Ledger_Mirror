@@ -142,6 +142,14 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-kline-focus strong {{ font-weight: 600; font-variant-numeric: tabular-nums; }}
 .lm-kline-focus span {{ display: block; color: {MUTED}; }}
 
+/* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
+.lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};
+  border: 1px solid {BORDER}; border-radius: 999px; padding: 6px 14px; white-space: nowrap; }}
+.lm-crowd-dot {{ display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: {MUTED}; flex: none; }}
+.lm-crowd-extreme_fear, .lm-crowd-fear {{ background: {DANGER}; }}
+.lm-crowd-greed, .lm-crowd-extreme_greed {{ background: {SUCCESS}; }}
+.lm-crowd-fear, .lm-crowd-greed {{ opacity: 0.55; }}
+
 /* ---- accent card (the paragraph on page 3) ---- */
 .lm-accent-card {{ background: {ACCENT_SOFT}; border: 1px solid {BORDER}; border-radius: 20px; padding: 22px 26px; }}
 .lm-accent-card p {{ font-size: 16px; line-height: 1.6; color: {INK}; margin: 0 0 12px 0; }}

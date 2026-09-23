@@ -100,6 +100,8 @@ ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo                   # 
 | Mirror（镜子） | 每笔有话的决策交易一行：日期、币、Buy/Sell、来源、原话、格子、7/30/90 天成绩；开关「Show all eight fields」；情绪四格条形图 | 不要 |
 | Look before you leap（下单前照一下） | 输入一句话 → 拆成格子 → 在记录里找相似 → 一段只陈述事实、末尾带免责声明的话；输入不存盘 | 要；Ollama 没开时本页提示，另两页照常 |
 
+页 3 的 K 线图用的是 [TradingView Lightweight Charts™](https://www.tradingview.com/)（Apache-2.0）；库文件和它的许可证、NOTICE 放在 `src/ledger_mirror/ui/static/lightweight-charts/`，页面不联网取任何东西。
+
 页面只读命令行算好的东西（`compute_checkup`、`mirror_table`），不为屏幕单独算数；整页没有数量、价格、金额。样例上的截图在 `docs/img/`（`ui_checkup.png`、`ui_mirror.png`、`ui_look.png`；中文的页 1 是 `ui_checkup_zh.png`）。
 
 ### 语言

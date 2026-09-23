@@ -97,6 +97,8 @@ The demo ledger passes the ledger's own import validation (`strict-check` re-imp
 | **Mirror** | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7 / 30 / 90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
 | **Look before you leap** | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer | Yes — if Ollama is not running, this page says so and the other two work as usual |
 
+The K-line chart on page 3 is drawn with [TradingView Lightweight Charts™](https://www.tradingview.com/) (Apache-2.0); the library file, its licence and notice are kept in `src/ledger_mirror/ui/static/lightweight-charts/`, and the page loads nothing from the network.
+
 `--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--model` picks the Ollama model for page 3; `--lang`, `--port` (default 8501) and `--no-browser` are the only other options.
 
 ### Language

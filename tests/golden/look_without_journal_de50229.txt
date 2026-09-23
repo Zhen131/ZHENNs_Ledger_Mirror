@@ -1,0 +1,106 @@
+### cli.clean
+offline: every candle range is covered by the cache
+Fields: {"valence":"positive","arousal":"activated","expectation":"unstated","intent":"buy","reason":"gut","horizon":"unstated","certainty":"unstated","self_control":"unstated","assets_mentioned":[]}
+
+Fact sheet:
+What you wrote just now, in fields: valence=positive, arousal=activated, intent=buy, reason=gut
+Similar past moments: 3, matched on valence=positive, arousal=activated, intent=buy.
+Of those, 3 were buys.
+  7 days later: 3 due, 0 turned out right, mean score -1021.7%, worst -2652.5%, best -106.8%.
+  30 days later: 3 due, 0 turned out right, mean score -939.7%, worst -2426.1%, best -106.2%.
+  90 days later: 3 due, 0 turned out right, mean score -725.6%, worst -1835.7%, best -104.7%.
+For comparison, 8 of your trades carry no words at all.
+You did not say how long, so the light reads the 30-day scores.
+Your usual buys: 35 with a 30-day score, 7 turned out right (20.0%), mean score +73973.7%.
+Verdict for buys: too few to judge.
+
+Mirror (model):
+You have been here 3 times before, judging by what you wrote.
+
+This is a summary of your own past records, not investment advice.
+
+Light (buy, 30-day scores): too few to judge — similar due 3, right 0; usual due 35, right 7
+
+### cli.template
+offline: every candle range is covered by the cache
+Fields: {"valence":"positive","arousal":"activated","expectation":"unstated","intent":"buy","reason":"gut","horizon":"unstated","certainty":"unstated","self_control":"unstated","assets_mentioned":[]}
+
+Fact sheet:
+What you wrote just now, in fields: valence=positive, arousal=activated, intent=buy, reason=gut
+Similar past moments: 3, matched on valence=positive, arousal=activated, intent=buy.
+Of those, 3 were buys.
+  7 days later: 3 due, 0 turned out right, mean score -1021.7%, worst -2652.5%, best -106.8%.
+  30 days later: 3 due, 0 turned out right, mean score -939.7%, worst -2426.1%, best -106.2%.
+  90 days later: 3 due, 0 turned out right, mean score -725.6%, worst -1835.7%, best -104.7%.
+For comparison, 8 of your trades carry no words at all.
+You did not say how long, so the light reads the 30-day scores.
+Your usual buys: 35 with a 30-day score, 7 turned out right (20.0%), mean score +73973.7%.
+Verdict for buys: too few to judge.
+
+Mirror (template):
+You have been here 3 times before, judging by what you wrote. 7 days later: 3 due, 0 turned out right, mean score -1021.7%, worst -2652.5%, best -106.8% 30 days later: 3 due, 0 turned out right, mean score -939.7%, worst -2426.1%, best -106.2% 90 days later: 3 due, 0 turned out right, mean score -725.6%, worst -1835.7%, best -104.7%. Compared by the 30-day score with all your buys: too few to judge.
+
+This is a summary of your own past records, not investment advice.
+
+Light (buy, 30-day scores): too few to judge — similar due 3, right 0; usual due 35, right 7
+
+### page.en.clean.fields
+<div class="lm-card"><p class="lm-card-title">In fields</p><p class="lm-card-sub">What your sentence states, field by field; a field the sentence does not state stays unstated.</p><div style="margin-top:14px"><table class="lm-table"><tr><th>Field</th><th>Value</th><th>Evidence, word for word</th></tr><tr><td class="lm-field">valence</td><td>positive</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">arousal</td><td>activated</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">expectation</td><td>unstated</td><td class="lm-muted"></td></tr><tr><td class="lm-field">intent</td><td>buy</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">reason</td><td>gut</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">horizon</td><td>unstated</td><td class="lm-muted"></td></tr><tr><td class="lm-field">certainty</td><td>unstated</td><td class="lm-muted"></td></tr><tr><td class="lm-field">self-control</td><td>unstated</td><td class="lm-muted"></td></tr></table></div></div>
+### page.en.clean.facts
+<div class="lm-card"><p class="lm-card-title">Facts from your records</p><p class="lm-card-sub">Counted from the trades that match the stated fields. Fewer than three matches give dates only.</p><div style="margin-top:14px"><pre class="lm-mono">What you wrote just now, in fields: valence=positive, arousal=activated, intent=buy, reason=gut
+Similar past moments: 3, matched on valence=positive, arousal=activated, intent=buy.
+Of those, 3 were buys.
+  7 days later: 3 due, 0 turned out right, mean score -1021.7%, worst -2652.5%, best -106.8%.
+  30 days later: 3 due, 0 turned out right, mean score -939.7%, worst -2426.1%, best -106.2%.
+  90 days later: 3 due, 0 turned out right, mean score -725.6%, worst -1835.7%, best -104.7%.
+For comparison, 8 of your trades carry no words at all.
+You did not say how long, so the light reads the 30-day scores.
+Your usual buys: 35 with a 30-day score, 7 turned out right (20.0%), mean score +73973.7%.
+Verdict for buys: too few to judge.</pre></div></div>
+### page.en.clean.paragraph
+<div class="lm-accent-card"><p>You have been here 3 times before, judging by what you wrote.</p><p class="lm-disclaimer">This is a summary of your own past records, not investment advice.</p><p class="lm-byline">Written by model · 42 s</p></div>
+### page.en.template.fields
+<div class="lm-card"><p class="lm-card-title">In fields</p><p class="lm-card-sub">What your sentence states, field by field; a field the sentence does not state stays unstated.</p><div style="margin-top:14px"><table class="lm-table"><tr><th>Field</th><th>Value</th><th>Evidence, word for word</th></tr><tr><td class="lm-field">valence</td><td>positive</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">arousal</td><td>activated</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">expectation</td><td>unstated</td><td class="lm-muted"></td></tr><tr><td class="lm-field">intent</td><td>buy</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">reason</td><td>gut</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">horizon</td><td>unstated</td><td class="lm-muted"></td></tr><tr><td class="lm-field">certainty</td><td>unstated</td><td class="lm-muted"></td></tr><tr><td class="lm-field">self-control</td><td>unstated</td><td class="lm-muted"></td></tr></table></div></div>
+### page.en.template.facts
+<div class="lm-card"><p class="lm-card-title">Facts from your records</p><p class="lm-card-sub">Counted from the trades that match the stated fields. Fewer than three matches give dates only.</p><div style="margin-top:14px"><pre class="lm-mono">What you wrote just now, in fields: valence=positive, arousal=activated, intent=buy, reason=gut
+Similar past moments: 3, matched on valence=positive, arousal=activated, intent=buy.
+Of those, 3 were buys.
+  7 days later: 3 due, 0 turned out right, mean score -1021.7%, worst -2652.5%, best -106.8%.
+  30 days later: 3 due, 0 turned out right, mean score -939.7%, worst -2426.1%, best -106.2%.
+  90 days later: 3 due, 0 turned out right, mean score -725.6%, worst -1835.7%, best -104.7%.
+For comparison, 8 of your trades carry no words at all.
+You did not say how long, so the light reads the 30-day scores.
+Your usual buys: 35 with a 30-day score, 7 turned out right (20.0%), mean score +73973.7%.
+Verdict for buys: too few to judge.</pre></div></div>
+### page.en.template.paragraph
+<div class="lm-accent-card"><p>You have been here 3 times before, judging by what you wrote. 7 days later: 3 due, 0 turned out right, mean score -1021.7%, worst -2652.5%, best -106.8% 30 days later: 3 due, 0 turned out right, mean score -939.7%, worst -2426.1%, best -106.2% 90 days later: 3 due, 0 turned out right, mean score -725.6%, worst -1835.7%, best -104.7%. Compared by the 30-day score with all your buys: too few to judge.</p><p class="lm-disclaimer">This is a summary of your own past records, not investment advice.</p><p class="lm-byline">Written by template · 42 s</p></div>
+### page.zh-CN.clean.fields
+<div class="lm-card"><p class="lm-card-title">拆成格子</p><p class="lm-card-sub">你这句话说了什么，一格一格列出；没说到的格子就是未说。</p><div style="margin-top:14px"><table class="lm-table"><tr><th>格子</th><th>值</th><th>原话依据，一字不改</th></tr><tr><td class="lm-field">情绪好坏</td><td>正面</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">情绪强弱</td><td>激动</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">预期</td><td>未说</td><td class="lm-muted"></td></tr><tr><td class="lm-field">打算</td><td>买入</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">理由</td><td>直觉</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">期限</td><td>未说</td><td class="lm-muted"></td></tr><tr><td class="lm-field">确定性</td><td>未说</td><td class="lm-muted"></td></tr><tr><td class="lm-field">自控</td><td>未说</td><td class="lm-muted"></td></tr></table></div></div>
+### page.zh-CN.clean.facts
+<div class="lm-card"><p class="lm-card-title">你记录里的事实</p><p class="lm-card-sub">从格子相符的交易里数出来的。相符不足三笔时只给日期。</p><div style="margin-top:14px"><pre class="lm-mono">你刚写的话，拆成格子：情绪好坏=正面、情绪强弱=激动、打算=买入、理由=直觉
+过去的相似时刻：3 笔，按 情绪好坏=正面、情绪强弱=激动、打算=买入 匹配。
+其中 3 笔是买入。
+  7 天后：3 笔到期，0 笔对了，平均成绩 -1021.7%，最低 -2652.5%，最高 -106.8%。
+  30 天后：3 笔到期，0 笔对了，平均成绩 -939.7%，最低 -2426.1%，最高 -106.2%。
+  90 天后：3 笔到期，0 笔对了，平均成绩 -725.6%，最低 -1835.7%，最高 -104.7%。
+作为对照，你有 8 笔交易完全没有话。
+没说期限，灯看 30 天。
+你平时的买入：30 天到期 35 笔，对 7 笔（20.0%），平均成绩 +73973.7%。
+买入的结论：次数太少，不下结论。</pre></div></div>
+### page.zh-CN.clean.paragraph
+<div class="lm-accent-card"><p>You have been here 3 times before, judging by what you wrote.</p><p class="lm-disclaimer">这只是你自己过去记录的汇总，不是投资建议。</p><p class="lm-byline">由模型写成 · 42 秒</p></div>
+### page.zh-CN.template.fields
+<div class="lm-card"><p class="lm-card-title">拆成格子</p><p class="lm-card-sub">你这句话说了什么，一格一格列出；没说到的格子就是未说。</p><div style="margin-top:14px"><table class="lm-table"><tr><th>格子</th><th>值</th><th>原话依据，一字不改</th></tr><tr><td class="lm-field">情绪好坏</td><td>正面</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">情绪强弱</td><td>激动</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">预期</td><td>未说</td><td class="lm-muted"></td></tr><tr><td class="lm-field">打算</td><td>买入</td><td class="lm-muted">追一点</td></tr><tr><td class="lm-field">理由</td><td>直觉</td><td class="lm-muted">怕错过</td></tr><tr><td class="lm-field">期限</td><td>未说</td><td class="lm-muted"></td></tr><tr><td class="lm-field">确定性</td><td>未说</td><td class="lm-muted"></td></tr><tr><td class="lm-field">自控</td><td>未说</td><td class="lm-muted"></td></tr></table></div></div>
+### page.zh-CN.template.facts
+<div class="lm-card"><p class="lm-card-title">你记录里的事实</p><p class="lm-card-sub">从格子相符的交易里数出来的。相符不足三笔时只给日期。</p><div style="margin-top:14px"><pre class="lm-mono">你刚写的话，拆成格子：情绪好坏=正面、情绪强弱=激动、打算=买入、理由=直觉
+过去的相似时刻：3 笔，按 情绪好坏=正面、情绪强弱=激动、打算=买入 匹配。
+其中 3 笔是买入。
+  7 天后：3 笔到期，0 笔对了，平均成绩 -1021.7%，最低 -2652.5%，最高 -106.8%。
+  30 天后：3 笔到期，0 笔对了，平均成绩 -939.7%，最低 -2426.1%，最高 -106.2%。
+  90 天后：3 笔到期，0 笔对了，平均成绩 -725.6%，最低 -1835.7%，最高 -104.7%。
+作为对照，你有 8 笔交易完全没有话。
+没说期限，灯看 30 天。
+你平时的买入：30 天到期 35 笔，对 7 笔（20.0%），平均成绩 +73973.7%。
+买入的结论：次数太少，不下结论。</pre></div></div>
+### page.zh-CN.template.paragraph
+<div class="lm-accent-card"><p>照你写的话看，你以前来过这里 3 次；7 天后：3 笔到期，0 笔对了，平均成绩 -1021.7%，最低 -2652.5%，最高 -106.8%；30 天后：3 笔到期，0 笔对了，平均成绩 -939.7%，最低 -2426.1%，最高 -106.2%；90 天后：3 笔到期，0 笔对了，平均成绩 -725.6%，最低 -1835.7%，最高 -104.7%。按 30 天成绩，和你所有的买入比：次数太少，不下结论。</p><p class="lm-disclaimer">这只是你自己过去记录的汇总，不是投资建议。</p><p class="lm-byline">由兜底模板写成 · 42 秒</p></div>

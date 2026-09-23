@@ -237,6 +237,21 @@ EN: dict[str, str] = {
     "verdict.level.no_difference": "no clear difference from your usual",
     "verdict.level.too_few": "too few to judge",
     "verdict.sentence": "Compared by the {days}-day score with all your {kind}: {level}.",
+    # ---- the diary (52B S-4): entries written without an order, their own block after the light
+    "journal.none": "Diary entries written without an order that read like this: none.",
+    "journal.few": "Diary entries written without an order that read like this: {n} (matched on {fields}), on {dates}. Fewer than {min_group}: too few to average, so no scores are given.",
+    "journal.many": "Diary entries written without an order that read like this: {n}, matched on {fields}.",
+    "journal.of_those.buy": "Of those, {n} lean to buying.",
+    "journal.of_those.sell": "Of those, {n} lean to selling.",
+    "journal.too_recent": "  {n} of them are too recent to score at any horizon yet.",
+    "journal.horizon": "  Had you acted on them, {days} days later: {due} due, {right} turned out right, mean score {mean}, worst {worst}, best {best}.",
+    "journal.neither": "{n} of them lean neither way: {days} days later the price had moved {mean} on average ({due} due).",
+    "journal.neither_not_yet": "{n} of them lean neither way; none is {days} days old yet.",
+    "journal.kind.buy": "diary entries leaning to buying",
+    "journal.kind.sell": "diary entries leaning to selling",
+    "journal.usual": "Your usual {kind}: {due} with a {days}-day score, {right} turned out right ({share}), mean score {mean}.",
+    "journal.usual_none": "Your usual {kind}: none has a {days}-day score yet.",
+    "journal.line": "Verdict for {kind}: {level}.",
     # ---- punctuation that differs between languages (no word in it, so the Chinese guard does not ask for a Chinese character)
     "punct.list": ", ",  # between the items of a list: field=value pairs, dates
     "punct.clause": " ",  # between the clauses of the template paragraph
@@ -438,6 +453,21 @@ ZH: dict[str, str] = {
     "verdict.level.no_difference": "看不出差别",
     "verdict.level.too_few": "次数太少，不下结论",
     "verdict.sentence": "按 {days} 天成绩，和你所有的{kind}比：{level}。",
+    # ---- the diary (52B S-4)
+    "journal.none": "只写没下单的日记里，像这样的：没有。",
+    "journal.few": "只写没下单的日记里，像这样的有 {n} 条（按 {fields} 匹配），日期 {dates}。不足 {min_group} 条：太少，不算平均，所以不给成绩。",
+    "journal.many": "只写没下单的日记里，像这样的有 {n} 条，按 {fields} 匹配。",
+    "journal.of_those.buy": "其中 {n} 条偏买。",
+    "journal.of_those.sell": "其中 {n} 条偏卖。",
+    "journal.too_recent": "  其中 {n} 条太近，任何期限都还算不出成绩。",
+    "journal.horizon": "  如果照着做了，{days} 天后：{due} 条到期，{right} 条对了，平均成绩 {mean}，最低 {worst}，最高 {best}。",
+    "journal.neither": "其中 {n} 条不偏买也不偏卖：{days} 天后价格平均变动 {mean}（{due} 条到期）。",
+    "journal.neither_not_yet": "其中 {n} 条不偏买也不偏卖；还没有一条到了 {days} 天。",
+    "journal.kind.buy": "偏买的日记",
+    "journal.kind.sell": "偏卖的日记",
+    "journal.usual": "你平时{kind}：{days} 天到期 {due} 条，对 {right} 条（{share}），平均成绩 {mean}。",
+    "journal.usual_none": "你平时{kind}：还没有一条到了 {days} 天。",
+    "journal.line": "{kind}的结论：{level}。",
     # ---- punctuation
     "punct.list": "、",
     "punct.clause": "；",

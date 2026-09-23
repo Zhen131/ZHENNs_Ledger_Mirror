@@ -168,7 +168,8 @@ def template_summary(facts: Facts, language: str = DEFAULT_LANGUAGE) -> str:
 @dataclass
 class Look:
     """Page 3's whole answer. ``facts`` is exactly what ``build_facts`` gives (its lines never change);
-    the light's lines come after them. ``sheet()`` is what the model reads: the old lines, then the new."""
+    the light's lines come after them, then the diary's block when a diary was given.
+    ``sheet()`` is what the model reads: the old lines, then the new."""
 
     facts: Facts
     days: int  # how many days on the light looks
@@ -176,6 +177,7 @@ class Look:
     extra: dict[str, HorizonFacts] = field(default_factory=dict)  # per type, the light's horizon when it is not 7, 30 or 90
     lights: dict[str, Light] = field(default_factory=dict)  # one per type: the similar ones against your usual
     main: str = "buy"  # the type whose light is the main one
+    journal: object | None = None  # ``journal.JournalFacts`` when a diary was given; None leaves everything as it was
 
     @property
     def light(self) -> Light:
@@ -186,8 +188,20 @@ class Look:
         present = set(self.facts.matched["type"]) if not self.facts.matched.empty else set()
         return [kind for kind in KINDS if kind in present or kind == self.main]
 
-    def lines(self, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    def trade_lines(self, language: str = DEFAULT_LANGUAGE) -> list[str]:
+        """The facts card: the old lines, then the light's."""
         return fact_lines(self.facts, language) + verdict_lines(self, language)
+
+    def journal_lines(self, language: str = DEFAULT_LANGUAGE) -> list[str]:
+        """The diary's block; empty when no diary was given."""
+        if self.journal is None:
+            return []
+        from .journal import journal_lines
+
+        return journal_lines(self.journal, language)
+
+    def lines(self, language: str = DEFAULT_LANGUAGE) -> list[str]:
+        return self.trade_lines(language) + self.journal_lines(language)
 
     def sheet(self) -> str:
         return "\n".join(self.lines(DEFAULT_LANGUAGE))
@@ -200,14 +214,19 @@ def _horizon_facts(scores: pd.Series) -> HorizonFacts | None:
     return HorizonFacts(due=int(len(due)), right=int((due > 0).sum()), mean=float(due.mean()), worst=float(due.min()), best=float(due.max()))
 
 
-def build_look(now: NoteFields, table: pd.DataFrame) -> Look:
+def build_look(now: NoteFields, table: pd.DataFrame, journal: pd.DataFrame | None = None) -> Look:
     """``build_facts`` as it always was, then the light: how far ahead it looks and, when that is
-    1 or 120 days, the similar trades' numbers at that horizon; one light per type; the main one."""
+    1 or 120 days, the similar trades' numbers at that horizon; one light per type; the main one.
+    ``journal`` is the diary's own table (``journal.journal_table``), looked at apart from the trades."""
     facts = build_facts(now, table)
     look = Look(facts=facts, days=light_days(now), said=horizon_said(now))
     look.lights = lights_for(facts.matched, table, look.days)
     similar = facts.matched["type"].value_counts().to_dict() if not facts.matched.empty else {}
     look.main = main_kind(now, similar)
+    if journal is not None:
+        from .journal import build_journal
+
+        look.journal = build_journal(now, journal, look.days)
     column = f"score_{look.days}d"
     if look.days not in facts.horizons and column in facts.matched:
         for trade_type in facts.by_type:

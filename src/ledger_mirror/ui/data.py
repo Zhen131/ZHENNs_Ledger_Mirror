@@ -403,12 +403,13 @@ def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAU
 class LookResult:
     fields: NoteFields
     field_rows: list[dict]  # eight rows: field, value, evidence ('' when unstated)
-    fact_lines: list[str]
+    fact_lines: list[str]  # the facts card: the old lines, then the light's
     paragraph: str  # the model's (or the template's) paragraph, without the disclaimer
     disclaimer: str
     source: str  # 'model' or 'template'
     seconds: float
     matched: int
+    journal_lines: list[str] | None = None  # the diary's block; None when no diary was given
 
 
 @dataclass
@@ -428,8 +429,11 @@ def field_rows(fields: NoteFields) -> list[dict]:
     ]
 
 
-def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, model=None, language: str = DEFAULT_LANGUAGE) -> LookResult | LookError:
-    """Layer 3 on one typed thought. Never raises for a missing Ollama: returns a ``LookError`` instead."""
+def run_look(
+    thought: str, table: pd.DataFrame, model_name: str | None = None, model=None, language: str = DEFAULT_LANGUAGE, journal: pd.DataFrame | None = None
+) -> LookResult | LookError:
+    """Layer 3 on one typed thought. Never raises for a missing Ollama: returns a ``LookError`` instead.
+    ``journal`` is the diary's table; without it the result is exactly what it was before the diary existed."""
     from ..agents.client import DEFAULT_MODEL, LocalModel
     from ..agents.pipeline import ExtractionPipeline
     from ..agents.summarizer import Summarizer, disclaimer
@@ -442,7 +446,7 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     started = time.perf_counter()
     try:
         run = ExtractionPipeline(model).run(thought)
-        look = build_look(run.fields, table)  # the sheet the model reads is English whatever the interface language
+        look = build_look(run.fields, table, journal)  # the sheet the model reads is English whatever the interface language
         paragraph, source = Summarizer(model).run(look.sheet(), look_template(look, language), language)
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
         return LookError(text(language, "look.error.ollama_down"), detail=str(error))
@@ -452,10 +456,11 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     return LookResult(
         fields=run.fields,
         field_rows=field_rows(run.fields),
-        fact_lines=look.lines(language),
+        fact_lines=look.trade_lines(language),
         paragraph=body,
         disclaimer=closing,
         source=source,
         seconds=seconds,
         matched=int(len(look.facts.matched)),
+        journal_lines=look.journal_lines(language) if journal is not None else None,
     )

@@ -93,6 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
     recall.add_argument("--backup", required=True, help="the export the sheet refers to")
     recall.add_argument("--out", required=True, help="directory for the three output files (private when the sheet is real)")
 
+    sub.add_parser("crowd", help="the crowd's mood: fetch alternative.me's Fear & Greed Index into <data-dir>/crowd/ and print the last 7 days (with --offline, only read the cache)")
+
     ui = sub.add_parser("ui", help="the demo pages in a browser: check-up, mirror, look before you leap (needs the [ui] extra)")
     ui.add_argument("backup", nargs="?", default=None, help="a backup file; or give --demo-dir and let the names be inferred")
     ui.add_argument("--demo-dir", default=None, help="a directory holding exactly one *-backup-*.json; its notes_sources_demo.json, excluded_trade_ids_demo.json, notes_fields.jsonl, journal.jsonl and journal_fields.jsonl are used when present and skipped when not")
@@ -116,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_strict_check(args)
     if args.command == "ui":
         return run_ui(args, data_dir)
+    if args.command == "crowd":
+        return run_crowd(args, data_dir)
     try:
         check_real_data_paths(
             args.backup,
@@ -497,6 +501,23 @@ def run_make_demo(args, data_dir: Path) -> int:
             print("  " + line)
         return 1
     print("all six indicators agree (relative error <= 1e-6)")
+    return 0
+
+
+# ---------------------------------------------------------------- crowd
+
+
+def run_crowd(args, data_dir: Path, get=None) -> int:
+    """Update the crowd cache (one request to alternative.me, nothing from the ledger in it) and print it;
+    with --offline print the cache as it is. No cache offline is a line, not an error."""
+    from .crowd import CrowdError, report, update
+
+    try:
+        frame = update(data_dir, offline=args.offline, get=get)
+    except (CrowdError, OSError) as error:
+        print(f"crowd: {error}", file=sys.stderr)
+        return 2
+    print(report(frame, data_dir))
     return 0
 
 

@@ -57,6 +57,7 @@ ledger-mirror outcomes    samples/sample_backup.json   # 每笔 1/7/30/60/90/120
 ledger-mirror disposition samples/sample_backup.json   # 处置效应（Odean 1998）
 ledger-mirror checkup     samples/sample_backup.json   # 体检：六个指标（A2、A6 两个口径都算），只出比例和笔数；--json 另存
 ledger-mirror strict-check samples/sample_backup.json  # 按账本自己的导入规则复检一份备份文件
+ledger-mirror crowd                                     # 人群情绪：拉一次 alternative.me 的恐惧贪婪指数，存 <data-dir>/crowd/fng_daily.csv，打印最近 7 天；--offline 只读缓存；请求里不带账本的任何东西，页面只读缓存、不联网
 
 # 回忆清单 → 三份文件（来源旁注、排除名单、考卷）；清单改了就重跑，会覆盖
 ledger-mirror ingest-recall <清单.md> --backup <导出.json> --out <目录>

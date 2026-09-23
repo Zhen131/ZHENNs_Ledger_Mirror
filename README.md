@@ -204,3 +204,4 @@ Global options: `--data-dir <dir>` (default `data/`) and `--offline` (use the ca
 | `mirror <backup> [--notes …] [--exclude …] [--fields …] [--charts-dir …]` | The mirror table, grouped scores, two charts |
 | `look <backup> "<thought>" [...]` | Similar moments → fact sheet → one paragraph |
 | `ui [backup] [--demo-dir …] [--lang en\|zh-CN] [--port …] [--no-browser]` | The three pages |
+| `crowd` | The crowd's mood: fetch the [Crypto Fear & Greed Index](https://alternative.me/crypto/fear-and-greed-index/) (one request, nothing from the ledger in it) into `<data-dir>/crowd/fng_daily.csv` and print the last 7 days; with `--offline`, only read the cache. The pages read the cache and never go online |

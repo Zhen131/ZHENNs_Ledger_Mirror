@@ -92,7 +92,7 @@ ledger-mirror --offline ui samples/sample_backup.json                       # �
 ledger-mirror --data-dir $P --offline ui --demo-dir $P/demo                   # make-demo 生成的演示账本
 ```
 
-`--demo-dir` 按标准名推断文件：该目录下唯一的 `*-backup-*.json`、`notes_sources_demo.json`、`excluded_trade_ids_demo.json`、`notes_fields.jsonl`；`--notes`、`--exclude`、`--fields` 可以覆盖推断，缺文件一句话报错。真实数据的保险照样生效：演示目录在仓库外，`--data-dir` 也必须在仓库外。服务只监听 `localhost`（`--port`，默认 8501），会自动开一个浏览器标签（`--no-browser` 不开），不写任何文件。
+`--demo-dir` 按标准名推断文件：该目录下唯一的 `*-backup-*.json`、`notes_sources_demo.json`、`excluded_trade_ids_demo.json`、`notes_fields.jsonl`；`--notes`、`--exclude`、`--fields` 可以覆盖推断，缺文件一句话报错。真实数据的保险照样生效：演示目录在仓库外，`--data-dir` 也必须在仓库外。服务只监听 `localhost`（`--port`，默认 8501），会自动开一个浏览器标签（`--no-browser` 不开），不写任何文件。备份文件名以 `simulated-` 开头（或加 `--simulated`）时，三个页面顶上都有一条「模拟账本」横幅。
 
 | 页 | 内容 | 要模型吗 |
 | --- | --- | --- |

@@ -99,7 +99,7 @@ The demo ledger passes the ledger's own import validation (`strict-check` re-imp
 
 The K-line chart on page 3 is drawn with [TradingView Lightweight Charts™](https://www.tradingview.com/) (Apache-2.0); the library file, its licence and notice are kept in `src/ledger_mirror/ui/static/lightweight-charts/`, and the page loads nothing from the network.
 
-`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--model` picks the Ollama model for page 3; `--lang`, `--port` (default 8501) and `--no-browser` are the only other options.
+`--demo-dir` infers the files by their standard names (`*-backup-*.json`, `notes_sources_demo.json`, `excluded_trade_ids_demo.json`, `notes_fields.jsonl`); `--notes`, `--exclude` and `--fields` override it. `--model` picks the Ollama model for page 3; `--lang`, `--port` (default 8501), `--no-browser` and `--simulated` are the only other options. A backup whose name starts with `simulated-` (or `--simulated`) puts a *Simulated ledger* banner on top of all three pages.
 
 ### Language
 

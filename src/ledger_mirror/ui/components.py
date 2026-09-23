@@ -42,6 +42,11 @@ def sidebar_foot(decision_trades: int, with_words: int, language: str = DEFAULT_
     )
 
 
+def simulated_banner(language: str = DEFAULT_LANGUAGE) -> str:
+    """The strip on top of every page when the ledger is simulated (53B S-6)."""
+    return f'<div class="lm-banner-simulated">{escape(text(language, "banner.simulated"))}</div>'
+
+
 def page_head(title: str, language: str = DEFAULT_LANGUAGE) -> str:
     """``title`` is the page's title in ``language`` (the navigation entry's, ``nav.*``)."""
     t = translator(language)
@@ -401,5 +406,5 @@ __all__ = [
     "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
     "field_rows_html", "hint", "indicator_grid", "light_badge", "look_byline", "look_result_html", "metric_grid", "mirror_headline_items",
     "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
-    "focus_line", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
+    "focus_line", "simulated_banner", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
 ]

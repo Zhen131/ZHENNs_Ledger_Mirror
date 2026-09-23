@@ -21,7 +21,7 @@ import streamlit as st
 # Absolute imports: `streamlit run` executes this file as a script, not as part of the package.
 from ledger_mirror.i18n import DEFAULT_LANGUAGE, LANGUAGES, NATIVE_NAMES, is_language, translator
 from ledger_mirror.ui import components, pages
-from ledger_mirror.ui.data import load_demo
+from ledger_mirror.ui.data import is_simulated, load_demo
 from ledger_mirror.ui.theme import CSS
 
 LANG_PARAM = "lang"  # the query parameter
@@ -40,6 +40,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--model", default=None)
     parser.add_argument("--lang", choices=LANGUAGES, default=DEFAULT_LANGUAGE)
     parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--simulated", action="store_true")
     return parser.parse_args(argv)
 
 
@@ -113,6 +114,8 @@ def main() -> None:
                 width="stretch",
             )
         st.html(components.sidebar_foot(len(data.table), int((data.table["source"] != "silent").sum()), lang))
+    if is_simulated(args.backup, args.simulated):  # on top of whichever page runs next
+        st.html(components.simulated_banner(lang))
     navigation.run()
 
 

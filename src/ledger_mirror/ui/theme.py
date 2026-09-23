@@ -84,6 +84,10 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 [class*="st-key-lang_switch"] [role="radiogroup"] button[aria-checked="true"], [class*="st-key-lang_switch"] [role="radiogroup"] button[aria-checked="true"]:hover {{ background: {ACCENT_SOFT}; }}
 [class*="st-key-lang_switch"] [role="radiogroup"] button[aria-checked="true"] p {{ color: {ACCENT_STRONG}; }}
 
+/* ---- the simulated ledger's banner, on top of every page (53B S-6) ---- */
+.lm-banner-simulated {{ background: {ACCENT_SOFT}; color: {ACCENT_STRONG}; font-size: 12.5px; font-weight: 600; line-height: 1.45;
+  padding: 7px 14px; border: 1px solid {BORDER}; border-radius: 10px; margin: 0 0 10px 0; }}
+
 /* ---- page head ---- */
 .lm-page-head {{ display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 18px; margin-bottom: 8px; border-bottom: 1px solid {BORDER}; }}
 .lm-page-eyebrow {{ font-size: 13px; color: {MUTED}; margin: 0 0 4px 0; }}

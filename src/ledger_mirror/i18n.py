@@ -55,6 +55,8 @@ EN: dict[str, str] = {
     "nav.checkup": "Check-up",
     "nav.mirror": "Mirror",
     "nav.look": "Look before you leap",
+    # ---- the banner on every page when the ledger is simulated (53B S-6)
+    "banner.simulated": "Simulated ledger: the trades and notes are simulated and belong to no real account.",
     # ---- page head
     "page.eyebrow": "Encrypted ledger, mirrored locally",
     "page.status": "Nothing leaves this machine",
@@ -318,6 +320,8 @@ ZH: dict[str, str] = {
     "nav.checkup": "体检",
     "nav.mirror": "镜子",
     "nav.look": "下单前照一下",
+    # ---- 模拟账本时每页顶上的横幅（53B S-6）
+    "banner.simulated": "模拟账本：交易和话都是模拟的，不代表任何真实账户。",
     # ---- page head
     "page.eyebrow": "加密账本，在本机照镜子",
     "page.status": "什么都不会离开这台电脑",

@@ -154,12 +154,47 @@ def clicks_around(at) -> list[dict]:
     return steps
 
 
+def banner_on_every_page(name: str, *extra: str) -> list[dict]:
+    """The whole app (``ui/app.py``) on a copy of the sample named ``name``: is the banner on each of the three pages?"""
+    import shutil
+
+    from streamlit.testing.v1 import AppTest
+
+    import ledger_mirror.ui.app as app
+
+    seen_pages = []
+    with tempfile.TemporaryDirectory() as folder:
+        backup = Path(folder) / name
+        shutil.copy(SAMPLE, backup)
+        for language in ("zh-CN", "en"):
+            sys.argv = ["app.py", "--backup", str(backup), "--data-dir", folder, "--offline", "--lang", language, *extra]
+            at = AppTest.from_file(app.__file__, default_timeout=60)
+            at.run()
+            for page_hash, info in list(at._registered_pages.items()):
+                at._page_hash = page_hash  # what a click on the sidebar's entry selects
+                at.run()
+                bodies = [element.proto.body for element in at.get("html")]
+                seen_pages.append({"language": language, "page": info["url_pathname"] or "checkup", "exception": [str(e.value) for e in at.exception],
+                                   "banners": [b for b in bodies if b.startswith("<div class=\"lm-banner-simulated\">")], "first": bodies[0] if bodies else "",
+                                   "head": any("lm-page-head" in b for b in bodies)})
+    return seen_pages
+
+
 SCENARIOS = {"keeps_the_look": keeps_the_look, "clicks_around": clicks_around}
+APP_SCENARIOS = {
+    "banner_simulated": lambda: banner_on_every_page("simulated-ledger-backup-v3.json"),
+    "banner_sample": lambda: banner_on_every_page("sample_backup.json"),
+    "banner_demo": lambda: banner_on_every_page("demo-ledger-backup-v3.json"),
+    "banner_flag": lambda: banner_on_every_page("sample_backup.json", "--simulated"),
+}
 
 
 def main(argv: list[str]) -> int:
     from streamlit.testing.v1 import AppTest
 
+    if argv[0] in APP_SCENARIOS:
+        print(json.dumps(APP_SCENARIOS[argv[0]](), ensure_ascii=False))
+        return 0
     sys.modules["tests.page_runs"] = sys.modules[__name__]  # run as __main__: the page script must see this STAGE
     scripted_model()
     with tempfile.TemporaryDirectory() as folder:

@@ -185,3 +185,46 @@ def test_p1_clicking_the_list_the_assets_back_and_the_switch_never_asks_the_mode
     assert (diary["asset"], diary["mode"], diary["chart"]["price"], diary["chart"]["texts"]) == ("BTC", "around", -6395.0, ["日记 · 偏买", "+30 天"])
     assert (steps["back"]["mode"], steps["back"]["chart"]["around"], steps["back"]["focus"]) == ("overview", False, False)
     assert steps["switch_around"]["chart"] == diary["chart"] and steps["rerun"]["chart"] == diary["chart"]
+
+
+# ---------------------------------------------------------------- P-7: the banner, on the whole app
+
+
+@pytest.mark.parametrize(("scenario", "shown"), [("banner_simulated", True), ("banner_flag", True), ("banner_sample", False), ("banner_demo", False)])
+def test_p7_a_simulated_ledger_carries_the_banner_on_top_of_all_three_pages(scenario, shown):
+    from ledger_mirror.i18n import text
+    from ledger_mirror.ui import components
+
+    pages = run_page(scenario)
+    assert sorted({(p["language"], p["page"]) for p in pages}) == [(lang, page) for lang in ("en", "zh-CN") for page in ("checkup", "look", "mirror")]
+    for page in pages:
+        assert not page["exception"] and page["head"], page
+        if shown:  # the first thing on the page, above its head, in the page's language
+            assert page["banners"] == [components.simulated_banner(page["language"])] and page["first"] == page["banners"][0]
+            assert text(page["language"], "banner.simulated") in page["first"]
+        else:
+            assert page["banners"] == [] and page["first"].startswith('<div class="lm-page-head">')
+
+
+def test_the_banners_words_and_colours():
+    from ledger_mirror.i18n import text
+    from ledger_mirror.ui import components, theme
+    from ledger_mirror.ui.data import is_simulated
+
+    assert text("zh-CN", "banner.simulated") == "模拟账本：交易和话都是模拟的，不代表任何真实账户。"
+    assert text("en", "banner.simulated") == "Simulated ledger: the trades and notes are simulated and belong to no real account."
+    assert components.simulated_banner("zh-CN") == '<div class="lm-banner-simulated">模拟账本：交易和话都是模拟的，不代表任何真实账户。</div>'
+    assert f".lm-banner-simulated {{ background: {theme.ACCENT_SOFT}; color: {theme.ACCENT_STRONG};" in theme.CSS
+    assert is_simulated("/x/simulated/habits/simulated-ledger-backup-v3.json") and is_simulated("sample_backup.json", flag=True)
+    assert not is_simulated("samples/sample_backup.json") and not is_simulated("/p/demo/demo-ledger-backup-v3.json")
+    assert not is_simulated("/p/simulated-ledgers/demo-ledger-backup-v3.json")  # the file's own name decides, not a folder's
+
+
+def test_ui_passes_simulated_through_to_the_app():
+    from ledger_mirror.cli import build_parser, build_ui_command
+    from tests.conftest import SAMPLE as sample
+
+    paths = {"backup": sample, "notes": None, "exclude": None, "fields": None, "journal": None, "journal_fields": None}
+    args = build_parser().parse_args(["ui", str(sample), "--simulated"])
+    assert args.simulated and build_ui_command(paths, Path("/tmp/x"), 8501, True, None, simulated=args.simulated)[-1] == "--simulated"
+    assert "--simulated" not in build_ui_command(paths, Path("/tmp/x"), 8501, True, None)

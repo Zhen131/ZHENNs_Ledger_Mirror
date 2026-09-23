@@ -103,6 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
     ui.add_argument("--journal-fields", default=None, help="journal_fields.jsonl (overrides the inferred one)")
     ui.add_argument("--model", default=None, help="Ollama model for page 3 (default qwen2.5:7b)")
     ui.add_argument("--lang", choices=LANGUAGES, default=DEFAULT_LANGUAGE, help="interface language to open in (default en); the sidebar switch and ?lang= in the URL override it")
+    ui.add_argument("--simulated", action="store_true", help="show the simulated-ledger banner on every page (it shows by itself when the backup's name starts with simulated-)")
     ui.add_argument("--port", type=int, default=8501)
     ui.add_argument("--no-browser", action="store_true", help="do not open a browser tab")
     return parser
@@ -552,7 +553,8 @@ def resolve_ui_paths(args, data_dir: Path) -> dict[str, Path | None]:
     return {"backup": backup, **chosen}
 
 
-def build_ui_command(paths: dict[str, Path | None], data_dir: Path, port: int, offline: bool, model: str | None, lang: str = DEFAULT_LANGUAGE) -> list[str]:
+def build_ui_command(paths: dict[str, Path | None], data_dir: Path, port: int, offline: bool, model: str | None, lang: str = DEFAULT_LANGUAGE,
+                     simulated: bool = False) -> list[str]:
     """The `streamlit run` command line: theme flags first, the app's own arguments after `--`."""
     from .ui.theme import STREAMLIT_THEME
 
@@ -569,6 +571,8 @@ def build_ui_command(paths: dict[str, Path | None], data_dir: Path, port: int, o
     command += ["--lang", lang]
     if offline:
         command.append("--offline")
+    if simulated:
+        command.append("--simulated")
     return command
 
 
@@ -606,7 +610,7 @@ def run_ui(args, data_dir: Path) -> int:
     except RealDataInsideRepoError as error:
         print(error, file=sys.stderr)
         return 2
-    command = build_ui_command(paths, data_dir, args.port, args.offline, args.model, args.lang)
+    command = build_ui_command(paths, data_dir, args.port, args.offline, args.model, args.lang, args.simulated)
     url = f"http://localhost:{args.port}"
     print(f"ui: opening {url} (Ctrl-C stops it); nothing is written", flush=True)
     if not args.no_browser:

@@ -199,6 +199,15 @@ class HourCloses:
         return self.closes[market].get(ms - ms % HOUR_MS)
 
 
+SIMULATED_PREFIX = "simulated-"  # the simulated ledgers' backups are named simulated-ledger-backup-v3.json
+
+
+def is_simulated(backup: str | Path, flag: bool = False) -> bool:
+    """True when the banner belongs on every page: the backup's name says it is simulated, or ``--simulated`` was given.
+    The sample and the demo ledger are not simulated (the demo is your own ledger, masked)."""
+    return flag or Path(backup).name.startswith(SIMULATED_PREFIX)
+
+
 # ---------------------------------------------------------------- page 1 and 2 headlines
 
 def headline_counts(data: DemoData, horizon: int = 30) -> dict:

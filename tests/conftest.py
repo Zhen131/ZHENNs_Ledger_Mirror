@@ -91,3 +91,13 @@ def make_trades(rows):
         ]
     )
     return frame.sort_values("moment_utc").reset_index(drop=True)
+
+
+def write_cached_candles(data_dir: Path, assets, start: datetime, end: datetime) -> Path:
+    """The linear fake candles written as the cache ``CandleStore`` reads, so a command run with
+    ``--offline`` scores without fetching. Everything after ``end`` counts as not due."""
+    folder = Path(data_dir) / "candles"
+    folder.mkdir(parents=True, exist_ok=True)
+    for asset in assets:
+        linear_candles(f"{asset}USDT", start, end).to_csv(folder / f"binance_{asset}USDT_1h.csv", index=False)
+    return folder

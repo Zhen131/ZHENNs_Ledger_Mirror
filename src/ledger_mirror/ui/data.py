@@ -28,6 +28,7 @@ from ..outcomes import ensure_candles, score_trades
 from ..prices import CandleStore, Provider
 from ..recall import load_notes_sources
 from ..schema import ALL_FIELDS, NoteFields
+from ..verdict import LOOK_HORIZONS
 
 STATUS_OK = "ok"
 STATUS_SMALL = "small sample"
@@ -57,8 +58,10 @@ def prepare_table(
     fields_path: str | Path | None,
     notes_path: str | Path | None,
     now: datetime | None = None,
+    horizons: tuple[int, ...] = SCORE_HORIZONS,
 ) -> TableBundle:
-    """Score the trades and build the mirror table — the preparation ``mirror`` and ``look`` both need."""
+    """Score the trades and build the mirror table — the preparation ``mirror`` and ``look`` both need.
+    ``horizons`` are the table's score columns: 7, 30, 90 for ``mirror``; ``look`` and the pages take ``LOOK_HORIZONS``."""
     fields_by_id: dict[str, NoteFields] = {}
     fields_note = None
     if fields_path is not None and Path(fields_path).exists():
@@ -67,7 +70,7 @@ def prepare_table(
         fields_note = f"note: no extracted fields at {fields_path}; run `extract` first for the fields to appear"
     notes = load_notes_sources(notes_path)
     scored = score_trades(trades, store, markets, now=now)
-    table = mirror_table(scored, fields_by_id, notes)
+    table = mirror_table(scored, fields_by_id, notes, horizons=horizons)
     return TableBundle(scored=scored, table=table, fields_by_id=fields_by_id, notes=notes, fields_note=fields_note)
 
 
@@ -87,7 +90,7 @@ class DemoData:
     backup: Backup
     trades: pd.DataFrame  # every trade, non-decisions marked
     scored: pd.DataFrame  # the trades with their fixed-horizon scores
-    table: pd.DataFrame  # the mirror table: decision trades only, with fields, source and scores
+    table: pd.DataFrame  # the mirror table: decision trades only, with fields, source and scores at LOOK_HORIZONS
     indicators: dict[str, Indicator]
     notes: dict[str, dict[str, str]]  # trade id → {text, source}, ledger words included
     fields_by_id: dict[str, NoteFields]
@@ -117,7 +120,7 @@ def load_demo(
     trades = mark_non_decisions(trades_frame(loaded), loaded.asset_transfers, load_excluded_ids(exclude))
     store = store or CandleStore(data_dir, offline=offline)
     markets = ensure_candles(loaded, trades, store)
-    bundle = prepare_table(trades, store, markets, fields_path=fields, notes_path=notes, now=now)
+    bundle = prepare_table(trades, store, markets, fields_path=fields, notes_path=notes, now=now, horizons=LOOK_HORIZONS)
     indicators = compute_checkup(bundle.scored, store, markets, now=now)
     return DemoData(
         backup=loaded,
@@ -430,7 +433,7 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     from ..agents.client import DEFAULT_MODEL, LocalModel
     from ..agents.pipeline import ExtractionPipeline
     from ..agents.summarizer import Summarizer, disclaimer
-    from ..look import build_facts, fact_lines, template_summary
+    from ..look import build_look, template_summary
 
     thought = (thought or "").strip()
     if not thought:
@@ -439,8 +442,8 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     started = time.perf_counter()
     try:
         run = ExtractionPipeline(model).run(thought)
-        facts = build_facts(run.fields, table)  # the sheet the model reads is English whatever the interface language
-        paragraph, source = Summarizer(model).run(facts.sheet(), template_summary(facts, language), language)
+        look = build_look(run.fields, table)  # the sheet the model reads is English whatever the interface language
+        paragraph, source = Summarizer(model).run(look.sheet(), template_summary(look.facts, language), language)
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
         return LookError(text(language, "look.error.ollama_down"), detail=str(error))
     seconds = time.perf_counter() - started
@@ -449,10 +452,10 @@ def run_look(thought: str, table: pd.DataFrame, model_name: str | None = None, m
     return LookResult(
         fields=run.fields,
         field_rows=field_rows(run.fields),
-        fact_lines=fact_lines(facts, language),
+        fact_lines=look.lines(language),
         paragraph=body,
         disclaimer=closing,
         source=source,
         seconds=seconds,
-        matched=int(len(facts.matched)),
+        matched=int(len(look.facts.matched)),
     )

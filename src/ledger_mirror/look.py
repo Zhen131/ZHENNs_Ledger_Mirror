@@ -159,3 +159,61 @@ def template_summary(facts: Facts, language: str = DEFAULT_LANGUAGE) -> str:
         for days, h in facts.by_type.get(trade_type, TypeFacts(0, 0)).horizons.items():
             parts.append(t("template.horizon", days=days, due=h.due, right=h.right, mean=_pct(h.mean), worst=_pct(h.worst), best=_pct(h.best)))
     return t("punct.clause").join(parts) + t("punct.end")
+
+
+# ---------------------------------------------------------------- the light (52B): new lines after the old ones
+
+
+@dataclass
+class Look:
+    """Page 3's whole answer. ``facts`` is exactly what ``build_facts`` gives (its lines never change);
+    the light's lines come after them. ``sheet()`` is what the model reads: the old lines, then the new."""
+
+    facts: Facts
+    days: int  # how many days on the light looks
+    said: str | None  # the horizon the thought states, None when it states none
+    extra: dict[str, HorizonFacts] = field(default_factory=dict)  # per type, the light's horizon when it is not 7, 30 or 90
+
+    def lines(self, language: str = DEFAULT_LANGUAGE) -> list[str]:
+        return fact_lines(self.facts, language) + verdict_lines(self, language)
+
+    def sheet(self) -> str:
+        return "\n".join(self.lines(DEFAULT_LANGUAGE))
+
+
+def _horizon_facts(scores: pd.Series) -> HorizonFacts | None:
+    due = scores.dropna()
+    if len(due) == 0:
+        return None
+    return HorizonFacts(due=int(len(due)), right=int((due > 0).sum()), mean=float(due.mean()), worst=float(due.min()), best=float(due.max()))
+
+
+def build_look(now: NoteFields, table: pd.DataFrame) -> Look:
+    """``build_facts`` as it always was, then the light: how far ahead it looks and, when that is
+    1 or 120 days, the similar trades' numbers at that horizon."""
+    from .verdict import horizon_said, light_days
+
+    facts = build_facts(now, table)
+    look = Look(facts=facts, days=light_days(now), said=horizon_said(now))
+    column = f"score_{look.days}d"
+    if look.days not in facts.horizons and column in facts.matched:
+        for trade_type in facts.by_type:
+            numbers = _horizon_facts(facts.matched.loc[facts.matched["type"] == trade_type, column])
+            if numbers is not None:
+                look.extra[trade_type] = numbers
+    return look
+
+
+def verdict_lines(look: Look, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """The light's lines, worded in ``language``: how far it looks and why; the extra horizon's numbers."""
+    t = translator(language)
+    if look.said is None:
+        lines = [t("verdict.days.unsaid", days=look.days)]
+    else:
+        lines = [t("verdict.days.said", horizon=value_label(language, "horizon", look.said), days=look.days)]
+    for trade_type in ("buy", "sell"):
+        h = look.extra.get(trade_type)
+        if h is not None:
+            lines.append(t("verdict.extra", kind=t(f"verdict.kind.{trade_type}"), days=look.days, due=h.due, right=h.right,
+                           mean=_pct(h.mean), worst=_pct(h.worst), best=_pct(h.best)))
+    return lines

@@ -222,6 +222,12 @@ EN: dict[str, str] = {
     "template.times": "{n} times",
     "template.many": "You have been here {n} times before, judging by what you wrote.",
     "template.horizon": "{days} days later: {due} due, {right} turned out right, mean score {mean}, worst {worst}, best {best}",
+    # ---- the light (52B): how far ahead it looks, added after the fact sheet's own lines
+    "verdict.days.said": "The horizon you gave is {horizon}, so the light reads the {days}-day scores.",
+    "verdict.days.unsaid": "You did not say how long, so the light reads the {days}-day scores.",
+    "verdict.kind.buy": "buys",
+    "verdict.kind.sell": "sells",
+    "verdict.extra": "{days}-day scores of the {kind}: {due} due, {right} turned out right, mean score {mean}, worst {worst}, best {best}.",
     # ---- punctuation that differs between languages (no word in it, so the Chinese guard does not ask for a Chinese character)
     "punct.list": ", ",  # between the items of a list: field=value pairs, dates
     "punct.clause": " ",  # between the clauses of the template paragraph
@@ -408,6 +414,12 @@ ZH: dict[str, str] = {
     "template.times": "{n} 次",
     "template.many": "照你写的话看，你以前来过这里 {n} 次",
     "template.horizon": "{days} 天后：{due} 笔到期，{right} 笔对了，平均成绩 {mean}，最低 {worst}，最高 {best}",
+    # ---- the light (52B)
+    "verdict.days.said": "你说的期限是{horizon}，所以灯看 {days} 天。",
+    "verdict.days.unsaid": "没说期限，灯看 {days} 天。",
+    "verdict.kind.buy": "买入",
+    "verdict.kind.sell": "卖出",
+    "verdict.extra": "{kind}的 {days} 天成绩：{due} 笔到期，{right} 笔对了，平均成绩 {mean}，最低 {worst}，最高 {best}。",
     # ---- punctuation
     "punct.list": "、",
     "punct.clause": "；",

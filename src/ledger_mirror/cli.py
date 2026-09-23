@@ -177,7 +177,10 @@ def main(argv: list[str] | None = None) -> int:
         from .ui.data import prepare_table
 
         fields_path = Path(args.fields) if args.fields else data_dir / "notes_fields.jsonl"
-        bundle = prepare_table(trades, store, markets, fields_path=fields_path, notes_path=args.notes)
+        from .verdict import LOOK_HORIZONS
+
+        horizons = LOOK_HORIZONS if args.command == "look" else (7, 30, 90)  # the mirror CSV keeps its three score columns
+        bundle = prepare_table(trades, store, markets, fields_path=fields_path, notes_path=args.notes, horizons=horizons)
         if bundle.fields_note:
             print(bundle.fields_note)
         table = bundle.table
@@ -212,14 +215,14 @@ def main(argv: list[str] | None = None) -> int:
         from .agents.client import DEFAULT_MODEL, LocalModel
         from .agents.pipeline import ExtractionPipeline
         from .agents.summarizer import Summarizer
-        from .look import build_facts, template_summary
+        from .look import build_look, template_summary
 
         model = LocalModel(model=args.model or DEFAULT_MODEL)
         run = ExtractionPipeline(model).run(args.thought)
-        facts = build_facts(run.fields, table)
+        look = build_look(run.fields, table)
         print("Fields:", run.fields.model_dump_json(exclude={"evidence", "summary_en"}))
-        print("\nFact sheet:\n" + facts.sheet())
-        paragraph, source = Summarizer(model).run(facts.sheet(), template_summary(facts))
+        print("\nFact sheet:\n" + look.sheet())
+        paragraph, source = Summarizer(model).run(look.sheet(), template_summary(look.facts))
         print(f"\nMirror ({source}):\n{paragraph}")
         return 0
 

@@ -226,6 +226,28 @@ EN: dict[str, str] = {
     "kline.mark.journal_sell": "Diary · leaning sell",
     "kline.mark.journal_none": "Diary · no lean",
     "kline.mark.day": "+{days} d",
+    # ---- page 3: the similar moments' list (53B)
+    "moments.title": "Similar moments",
+    "moments.sub": "Newest first. Pick a row and the chart above jumps to it: 30 days before, 30 days after.",
+    "moments.tab.trades": "Trades {n}",
+    "moments.tab.journal": "Diary {n}",
+    "moments.empty": "None.",
+    "moments.col.date": "Date (UTC)",
+    "moments.col.asset": "Asset",
+    "moments.col.kind": "Kind",
+    "moments.col.price": "Price",
+    "moments.col.score": "{days} days later",
+    "moments.col.outcome": "Right or wrong",
+    "moments.col.words": "What you wrote",
+    "moment.kind.buy": "Buy",
+    "moment.kind.sell": "Sell",
+    "moment.kind.journal_buy": "Diary, leaning buy",
+    "moment.kind.journal_sell": "Diary, leaning sell",
+    "moment.kind.journal_none": "Diary, no lean",
+    "moment.outcome.right": "right",
+    "moment.outcome.wrong": "wrong",
+    "moment.outcome.not_due": "not due yet",
+    "moment.outcome.no_direction": "no direction",
     # ---- the fact sheet (the English one is also what the model reads)
     "facts.now": "What you wrote just now, in fields: {fields}",
     "facts.now_nothing": "nothing the fields can hold",
@@ -279,6 +301,8 @@ EN: dict[str, str] = {
     "punct.clause": " ",  # between the clauses of the template paragraph
     "punct.end": ".",  # the template paragraph's full stop
     "punct.sentence": " ",  # between two sentences: the template paragraph and the light's sentence after it
+    "punct.open_quote": "“",  # around your own words under the K-line chart
+    "punct.close_quote": "”",
 }
 
 # Simplified Chinese. Terms follow the batch documents (02A, 04A, 05A) and README.zh.md:
@@ -465,6 +489,28 @@ ZH: dict[str, str] = {
     "kline.mark.journal_sell": "日记 · 偏卖",
     "kline.mark.journal_none": "日记 · 没方向",
     "kline.mark.day": "+{days} 天",
+    # ---- 页 3：相似时刻列表（53B）
+    "moments.title": "相似时刻",
+    "moments.sub": "新的在上。点一行，上面的图就跳过去：前 30 天、后 30 天。",
+    "moments.tab.trades": "交易 {n}",
+    "moments.tab.journal": "日记 {n}",
+    "moments.empty": "没有。",
+    "moments.col.date": "日期（UTC）",
+    "moments.col.asset": "币",
+    "moments.col.kind": "类型",
+    "moments.col.price": "价格",
+    "moments.col.score": "{days} 天后",
+    "moments.col.outcome": "对错",
+    "moments.col.words": "原话",
+    "moment.kind.buy": "买入",
+    "moment.kind.sell": "卖出",
+    "moment.kind.journal_buy": "日记偏买",
+    "moment.kind.journal_sell": "日记偏卖",
+    "moment.kind.journal_none": "日记没方向",
+    "moment.outcome.right": "对",
+    "moment.outcome.wrong": "错",
+    "moment.outcome.not_due": "没到期",
+    "moment.outcome.no_direction": "没方向",
     # ---- the fact sheet (shown only; the model always reads the English one)
     "facts.now": "你刚写的话，拆成格子：{fields}",
     "facts.now_nothing": "没有一格能装下",
@@ -517,6 +563,8 @@ ZH: dict[str, str] = {
     "punct.clause": "；",
     "punct.end": "。",
     "punct.sentence": "",
+    "punct.open_quote": "「",
+    "punct.close_quote": "」",
 }
 
 TABLES: dict[str, dict[str, str]] = {"en": EN, "zh-CN": ZH}

@@ -134,6 +134,9 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 
 /* ---- page 3's K-line chart: the lines under it (53B S-3) ---- */
 .lm-kline-note {{ font-size: 12.5px; color: {MUTED}; margin: 6px 2px 0 2px; line-height: 1.5; }}
+.lm-kline-focus {{ font-size: 13.5px; color: {INK}; margin: 10px 2px 0 2px; line-height: 1.55; }}
+.lm-kline-focus strong {{ font-weight: 600; font-variant-numeric: tabular-nums; }}
+.lm-kline-focus span {{ display: block; color: {MUTED}; }}
 
 /* ---- accent card (the paragraph on page 3) ---- */
 .lm-accent-card {{ background: {ACCENT_SOFT}; border: 1px solid {BORDER}; border-radius: 20px; padding: 22px 26px; }}

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import timezone
 from html import escape
 from pathlib import Path
 
@@ -349,9 +350,56 @@ def kline_note(key: str, language: str = DEFAULT_LANGUAGE, **values: object) -> 
     return f'<p class="lm-kline-note">{escape(text(language, key, **values))}</p>'
 
 
+def _when(moment) -> str:
+    return f"{moment.at.astimezone(timezone.utc):%Y-%m-%d %H:%M}"
+
+
+def focus_line(moment, language: str = DEFAULT_LANGUAGE) -> str:
+    """Under the chart, around one moment: when (UTC), which asset, what kind, at what price — then your words in full."""
+    t = translator(language)
+    head = f"{_when(moment)} UTC · {moment.asset} · {t(f'moment.kind.{moment.kind}')} · {price_text(moment.price)}"
+    words = f'{t("punct.open_quote")}{moment.words}{t("punct.close_quote")}' if moment.words else ""
+    return f'<div class="lm-kline-focus"><strong>{escape(head)}</strong>' + (f"<span>{escape(words)}</span>" if words else "") + "</div>"
+
+
+# ---------------------------------------------------------------- page 3: the similar moments' list (53B S-4)
+
+WORDS_SHOWN = 40  # characters of your words in a row; the whole sentence is under the chart once the row is picked
+MOMENT_COLUMNS = ("date", "asset", "kind", "price", "score", "outcome", "words")
+
+
+def shorten(words: str, limit: int = WORDS_SHOWN) -> str:
+    return words if len(words) <= limit else words[:limit] + "…"
+
+
+def moment_rows(moments: list, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
+    """One row per similar moment, in the order given (newest first): date (UTC), asset, kind, price,
+    the score at the light's horizon, right or wrong, the words (cut at 40 characters)."""
+    t = translator(language)
+    rows = [
+        {
+            "date": _when(m),
+            "asset": m.asset,
+            "kind": t(f"moment.kind.{m.kind}"),
+            "price": price_text(m.price),
+            "score": "—" if m.outcome == "no_direction" else score_text(m.score, language),
+            "outcome": t(f"moment.outcome.{m.outcome}"),
+            "words": shorten(m.words),
+        }
+        for m in moments
+    ]
+    return pd.DataFrame(rows, columns=list(MOMENT_COLUMNS))
+
+
+def moment_headers(days: int, language: str = DEFAULT_LANGUAGE) -> dict[str, str]:
+    """The list's column heads; the score's names the light's horizon."""
+    t = translator(language)
+    return {name: t(f"moments.col.{name}", days=days) for name in MOMENT_COLUMNS}
+
+
 __all__ = [
     "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
     "field_rows_html", "hint", "indicator_grid", "light_badge", "look_byline", "look_result_html", "metric_grid", "mirror_headline_items",
     "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
-    "kline_html", "kline_note", "kline_spec", "moment_label",
+    "focus_line", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
 ]

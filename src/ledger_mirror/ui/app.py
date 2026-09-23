@@ -81,7 +81,7 @@ def main() -> None:
         pages.page_mirror(data, lang)
 
     def look() -> None:
-        pages.page_look(data, args.model, lang)
+        pages.page_look(data, args.model, lang, backup=args.backup)
 
     entries = [
         ("checkup", st.Page(checkup, title=t("nav.checkup"), icon=":material/stethoscope:", default=True)),  # the default page lives at /

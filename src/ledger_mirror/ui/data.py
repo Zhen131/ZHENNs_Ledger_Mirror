@@ -4,14 +4,17 @@ The pages only lay these results out. Every number on screen therefore comes
 from the same code path as the command line: ``compute_checkup`` for the
 check-up, ``mirror_table`` for the mirror, ``ExtractionPipeline`` +
 ``build_facts`` + ``Summarizer`` for a look. Nothing here writes a file, and
-no column that could carry a quantity, a price or an amount reaches a page.
+no column that could carry a quantity or an amount reaches a page. The one
+price a page shows is page 3's (53B): each similar moment's price, so the
+chart can say where on the K-line you were — a trade's own price, a diary
+entry's hour close.
 """
 
 from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,7 +28,7 @@ from ..decisions import load_excluded_ids, mark_non_decisions
 from ..i18n import DEFAULT_LANGUAGE, EN, text, translator, value_label
 from ..mirror import load_fields, mirror_table, quadrant_groups, silence_statistics, spoken
 from ..outcomes import ensure_candles, score_trades
-from ..prices import CandleStore, Provider
+from ..prices import HOUR_MS, CandleStore, Provider, to_ms
 from ..recall import load_notes_sources
 from ..schema import ALL_FIELDS, NoteFields
 from ..verdict import LOOK_HORIZONS
@@ -86,6 +89,16 @@ def sentences_by_id(trades: pd.DataFrame, notes: dict[str, dict[str, str]] | Non
 
 
 @dataclass
+class MomentLookup:
+    """What page 3's similar moments need beyond the look table (53B S-0): when each one happened (UTC),
+    at what price, in which words. A trade's price is its own; a diary entry's is its hour's close."""
+
+    trades: dict[str, tuple[datetime, float]]  # trade id → (moment UTC, the trade's price)
+    words: dict[str, str]  # trade id → the sentence the trade carries
+    journal: dict[str, tuple[datetime, float | None, str]] = field(default_factory=dict)  # diary id → (moment UTC, that hour's close, the sentence)
+
+
+@dataclass
 class DemoData:
     backup: Backup
     trades: pd.DataFrame  # every trade, non-decisions marked
@@ -99,6 +112,9 @@ class DemoData:
     fields_note: str | None
     now: datetime
     journal: pd.DataFrame | None = None  # the diary's table (``journal.journal_table``); None when no diary was given
+    lookup: MomentLookup | None = None  # page 3's similar moments: when, at what price, in which words
+    store: CandleStore | None = None  # the hourly candles the K-line chart on page 3 draws
+    chart_markets: dict[str, tuple[Provider, str]] = field(default_factory=dict)  # the trades' markets and the diary's
 
 
 def load_demo(
@@ -127,26 +143,60 @@ def load_demo(
     bundle = prepare_table(trades, store, markets, fields_path=fields, notes_path=notes, now=now, horizons=LOOK_HORIZONS)
     indicators = compute_checkup(bundle.scored, store, markets, now=now)
     diary = None
+    notes_by_id = sentences_by_id(trades, bundle.notes)
+    lookup = MomentLookup(
+        trades={str(row.trade_id): (row.moment_utc, float(row.price)) for row in trades.itertuples()},
+        words={trade_id: entry["text"] for trade_id, entry in notes_by_id.items()},
+    )
+    chart_markets = dict(markets)
     if journal is not None:
-        from ..journal import journal_markets, journal_table, load_journal, load_journal_fields
+        from ..journal import DEFAULT_ASSET, journal_markets, journal_table, load_journal, load_journal_fields
 
         entries = load_journal(journal)
         diary_fields = load_journal_fields(journal_fields) if journal_fields is not None else {}
-        diary = journal_table(entries, diary_fields, store, journal_markets(loaded, entries, store), now=now)
+        diary_markets = journal_markets(loaded, entries, store)
+        diary = journal_table(entries, diary_fields, store, diary_markets, now=now)
+        chart_markets = {**diary_markets, **markets}  # an asset only the diary names still gets its chart
+        closes = HourCloses(store)
+        lookup.journal = {
+            entry.id: (entry.moment_utc, closes.at(diary_markets.get(entry.asset or DEFAULT_ASSET), entry.moment_utc), entry.text)
+            for entry in entries
+        }
     return DemoData(
         backup=loaded,
         trades=trades,
         scored=bundle.scored,
         table=bundle.table,
         indicators=indicators,
-        notes=sentences_by_id(trades, bundle.notes),
+        notes=notes_by_id,
         fields_by_id=bundle.fields_by_id,
         markets=markets,
         offline_note=store.offline_note() if store.offline else None,
         fields_note=bundle.fields_note,
         now=now,
         journal=diary,
+        lookup=lookup,
+        store=store,
+        chart_markets=chart_markets,
     )
+
+
+class HourCloses:
+    """The close of the hourly candle containing a moment — the price a diary entry is scored from
+    (``journal.journal_table`` reads the same candle). One dictionary per market, built on first use."""
+
+    def __init__(self, store: CandleStore) -> None:
+        self.store = store
+        self.closes: dict[tuple[Provider, str], dict[int, float]] = {}
+
+    def at(self, market: tuple[Provider, str] | None, moment: datetime) -> float | None:
+        if market is None:
+            return None
+        if market not in self.closes:
+            frame = self.store.load(*market)
+            self.closes[market] = dict(zip(frame["open_time_ms"].astype("int64"), frame["close"].astype(float))) if not frame.empty else {}
+        ms = to_ms(moment)
+        return self.closes[market].get(ms - ms % HOUR_MS)
 
 
 # ---------------------------------------------------------------- page 1 and 2 headlines
@@ -411,6 +461,69 @@ def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAU
 
 # ---------------------------------------------------------------- page 3: a look
 
+MOMENT_KINDS = ("buy", "sell", "journal_buy", "journal_sell", "journal_none")  # ``i18n`` holds their labels: moment.kind.<kind>
+OUTCOMES = ("right", "wrong", "not_due", "no_direction")  # at the light's horizon; labels: moment.outcome.<outcome>
+
+
+@dataclass
+class Moment:
+    """One similar moment, a row of page 3's list and a mark on its chart."""
+
+    id: str
+    at: datetime  # UTC
+    asset: str
+    kind: str  # one of MOMENT_KINDS
+    price: float | None  # a trade's own price; a diary entry's hour close (None when the cache has no such hour)
+    words: str
+    score: float | None  # at the light's horizon; None when not due yet or without a direction
+    outcome: str  # one of OUTCOMES
+
+
+@dataclass
+class Moments:
+    """The similar moments of one look, newest first: the trades, and the diary's when a diary was given."""
+
+    days: int  # the light's horizon, the one ``score`` and ``outcome`` are read at
+    trades: list[Moment]
+    journal: list[Moment] | None = None
+
+
+def outcome_of(score: float | None, directed: bool = True) -> str:
+    """Right when the score is above zero (as the facts count it), wrong otherwise; not due when there is no score."""
+    if not directed:
+        return "no_direction"
+    if score is None or (isinstance(score, float) and math.isnan(score)):
+        return "not_due"
+    return "right" if score > 0 else "wrong"
+
+
+def _score(value) -> float | None:
+    return None if value is None or (isinstance(value, float) and math.isnan(value)) else float(value)
+
+
+def similar_moments(look, lookup: MomentLookup) -> Moments:
+    """The rows behind page 3's list and chart, from ``look.facts.matched`` (and the diary's), newest first."""
+    column = f"score_{look.days}d"
+    trades = []
+    for row in look.facts.matched.itertuples():
+        trade_id = str(row.trade_id)
+        at, price = lookup.trades[trade_id]
+        score = _score(getattr(row, column, None))
+        trades.append(Moment(trade_id, at, str(row.asset_symbol), str(row.type), price, lookup.words.get(trade_id, ""), score, outcome_of(score)))
+    journal = None
+    if look.journal is not None:
+        journal = []
+        for row in look.journal.facts.matched.itertuples():
+            entry_id = str(row.trade_id)
+            at, close, words = lookup.journal[entry_id]
+            directed = row.type in ("buy", "sell")
+            score = _score(getattr(row, column, None)) if directed else None
+            journal.append(Moment(entry_id, at, str(row.asset_symbol), f"journal_{row.type}", close, words, score, outcome_of(score, directed)))
+        journal.sort(key=lambda moment: moment.at, reverse=True)
+    trades.sort(key=lambda moment: moment.at, reverse=True)
+    return Moments(days=look.days, trades=trades, journal=journal)
+
+
 @dataclass
 class LookResult:
     fields: NoteFields
@@ -424,6 +537,7 @@ class LookResult:
     journal_lines: list[str] | None = None  # the diary's block; None when no diary was given
     light: object | None = None  # ``verdict.Light``: the main light (level, kind, days)
     journal_light: object | None = None  # the diary's main light; None when no diary was given
+    moments: Moments | None = None  # the similar moments' rows (53B S-0); None when ``run_look`` was given no lookup
 
 
 @dataclass
@@ -444,10 +558,12 @@ def field_rows(fields: NoteFields) -> list[dict]:
 
 
 def run_look(
-    thought: str, table: pd.DataFrame, model_name: str | None = None, model=None, language: str = DEFAULT_LANGUAGE, journal: pd.DataFrame | None = None
+    thought: str, table: pd.DataFrame, model_name: str | None = None, model=None, language: str = DEFAULT_LANGUAGE, journal: pd.DataFrame | None = None,
+    lookup: MomentLookup | None = None,
 ) -> LookResult | LookError:
     """Layer 3 on one typed thought. Never raises for a missing Ollama: returns a ``LookError`` instead.
-    ``journal`` is the diary's table; without it the result is exactly what it was before the diary existed."""
+    ``journal`` is the diary's table; without it the result is exactly what it was before the diary existed.
+    ``lookup`` (``DemoData.lookup``) adds the similar moments' rows; without it ``moments`` stays None."""
     from ..agents.client import DEFAULT_MODEL, LocalModel
     from ..agents.pipeline import ExtractionPipeline
     from ..agents.summarizer import Summarizer, disclaimer
@@ -479,4 +595,5 @@ def run_look(
         journal_lines=look.journal_lines(language) if journal is not None else None,
         light=look.light,
         journal_light=look.journal.light if look.journal is not None else None,
+        moments=similar_moments(look, lookup) if lookup is not None else None,
     )

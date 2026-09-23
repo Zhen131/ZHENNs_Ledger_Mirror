@@ -160,3 +160,28 @@ def test_the_page_asks_the_model_once_and_keeps_the_look_through_reruns():
     assert not steps["english"]["light"] and steps["english"]["calls"] == asked  # the English look is not there yet
     assert steps["english"]["thought"] == steps["press"]["thought"] != ""  # the switch keeps what was typed
     assert steps["box_emptied"]["thought"] == ""
+
+
+def test_p1_clicking_the_list_the_assets_back_and_the_switch_never_asks_the_model_again():
+    """P-1: after one press, a row of the list, an asset button, another row, back to the overview, the switch
+    and a plain rerun all keep the look on screen; the model's calls stay those of the one press. The rows are
+    clicked the way the browser does it: the dataframe's selection is sent with the rerun."""
+    steps = {step["step"]: step for step in run_page("clicks_around")}
+    asked = steps["press"]["calls"]
+    assert asked > 0
+    for name, step in steps.items():
+        assert step["calls"] == asked and step["light"] and not step["exception"] and step["caption"], name
+        assert step["cards"], name  # every result card is one of look_result_html's pieces, byte for byte (P-6)
+        assert step["tabs"] == ["交易 3", "日记 1"] and step["lists"] == ["trades", "journal"], name  # both tabs are always there
+    press = steps["press"]
+    assert press["mode"] == "overview" and not press["chart"]["around"] and press["asset"] == "BTC"  # BTC: one trade, one diary entry
+    assert press["chart"]["marks"] == ["trade-sample-001", "j-0001"] and not press["focus"]
+    row = steps["trade_row"]  # the newest similar trade: the ETH buy of 2025-02-03 at 2865.4864
+    assert (row["asset"], row["mode"], row["chart"]["around"], row["chart"]["price"]) == ("ETH", "around", True, 2865.4864)
+    assert row["chart"]["texts"] == ["买入 · 2,865.5", "+30 天"] and row["focus"]
+    sol = steps["asset_sol"]
+    assert (sol["asset"], sol["mode"], sol["chart"]["around"], sol["chart"]["marks"]) == ("SOL", "overview", False, ["trade-sample-002"])
+    diary = steps["diary_row"]  # j-0001 on BTC, priced at its hour's close on the fake candles
+    assert (diary["asset"], diary["mode"], diary["chart"]["price"], diary["chart"]["texts"]) == ("BTC", "around", -6395.0, ["日记 · 偏买", "+30 天"])
+    assert (steps["back"]["mode"], steps["back"]["chart"]["around"], steps["back"]["focus"]) == ("overview", False, False)
+    assert steps["switch_around"]["chart"] == diary["chart"] and steps["rerun"]["chart"] == diary["chart"]

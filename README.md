@@ -89,13 +89,13 @@ The demo ledger passes the ledger's own import validation (`strict-check` re-imp
 
 ## Demo pages
 
-`ledger-mirror ui` starts a Streamlit app with the ledger's own palette, cards and sidebar. It reads what the command line computed and computes nothing new for the screen; no quantity, price or amount ever reaches a page; nothing typed is saved.
+`ledger-mirror ui` starts a Streamlit app with the ledger's own palette, cards and sidebar. It reads what the command line computed and computes nothing new for the screen; no quantity or amount ever reaches a page, and the only prices are page 3's (each similar moment's, so the chart can show where you were); nothing typed is saved.
 
 | Page | What it shows | Model? |
 | --- | --- | --- |
 | **Check-up** | The counts, the six indicators as cards (reading, *n*, source, and a dot for *enough trades / small sample / not computable* — coloured by sample size, never by good or bad), and a Details card with turnover month by month | No |
 | **Mirror** | Every decision trade that carries your own words, one row each: date, asset, Buy/Sell, source, the sentence, the fields, the 7 / 30 / 90-day scores; a toggle for all eight fields; the valence × arousal chart | No |
-| **Look before you leap** | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer | Yes — if Ollama is not running, this page says so and the other two work as usual |
+| **Look before you leap** | Type a thought; it is broken into fields, matched against your records, and summarised in a paragraph that ends with the disclaimer. A K-line chart marks the similar moments on one asset's candles (▲ buy, ▼ sell, ● diary; green right, red wrong, grey not due), and the list under it names them — pick a row and the chart jumps to 30 days before and after that moment | Yes — if Ollama is not running, this page says so and the other two work as usual |
 
 The K-line chart on page 3 is drawn with [TradingView Lightweight Charts™](https://www.tradingview.com/) (Apache-2.0); the library file, its licence and notice are kept in `src/ledger_mirror/ui/static/lightweight-charts/`, and the page loads nothing from the network.
 
@@ -178,7 +178,8 @@ src/ledger_mirror/
   evaluate.py      scoring against the answer key (accuracy, wrong fields)
   mirror.py        the mirror table, grouped scores, the two charts
   look.py          similar moments and the fact sheet
-  ui/              the demo pages: data.py (plain functions, tested), theme.py, components.py, charts.py, pages.py, app.py
+  ui/              the demo pages: data.py (plain functions, tested), kline.py (the K-line arithmetic), state.py (page 3 between clicks),
+                   theme.py, components.py, charts.py, chartlib.py + static/ (the vendored chart library), pages.py, app.py
   cli.py           command-line entry point
 samples/           the fictional sample and its answer key
 tests/             offline tests (no network, no model, no Streamlit)

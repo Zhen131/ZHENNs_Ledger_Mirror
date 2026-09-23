@@ -84,7 +84,77 @@ def keeps_the_look(at) -> list[dict]:
     return steps
 
 
-SCENARIOS = {"keeps_the_look": keeps_the_look}
+def chart_seen(at) -> dict | None:
+    """What the chart on screen draws, read back from the iframe's data; None when there is no chart."""
+    import re
+
+    frames = at.get("iframe")
+    if not frames:
+        return None
+    found = re.search(r'<script type="application/json" id="kline-data">(.*?)</script>', frames[0].proto.srcdoc, re.S)
+    data = json.loads(found.group(1))
+    return {"around": data["intraday"], "price": (data["priceLine"] or {}).get("price"), "marks": [m["id"] for m in data["marks"]],
+            "texts": [m["text"] for m in data["marks"] if m["text"]]}
+
+
+def widget(at, kind: str, prefix: str):
+    return next(w for w in at.get(kind) if (w.key or "").startswith(prefix))
+
+
+def pick_row(at, prefix: str, row: int) -> None:
+    """What the browser sends when a row of the list is clicked: the dataframe's selection, one row."""
+    from streamlit.proto.WidgetStates_pb2 import WidgetState
+
+    frame = widget(at, "dataframe", prefix)
+    states = at._tree.get_widget_states()
+    state = WidgetState()
+    state.id = frame.proto.id
+    state.string_value = json.dumps({"selection": {"rows": [row], "columns": [], "cells": []}})
+    states.widgets.append(state)
+    at._run(states)
+
+
+def cards_as_before(at) -> bool:
+    """Each result card on the page is, byte for byte, one of ``look_result_html``'s pieces for the look on screen."""
+    from ledger_mirror.ui import components
+    from ledger_mirror.ui.state import RESULTS_KEY, SHOWN_KEY
+
+    shown = at.session_state[SHOWN_KEY]
+    pieces = components.look_result_html(at.session_state[RESULTS_KEY][shown], shown[1])
+    bodies = [element.proto.body for element in at.get("html")]
+    return all(bodies.count(piece) == 1 for piece in pieces)
+
+
+def step(at, name: str) -> dict:
+    html = "\n".join(element.proto.body for element in at.get("html"))
+    return {**seen(at, name), "cards": cards_as_before(at), "chart": chart_seen(at), "asset": widget(at, "button_group", "kline_asset_").value,
+            "mode": widget(at, "button_group", "kline_mode_").value, "tabs": [tab.label for tab in at.get("tab")],
+            "lists": [frame.key.split("_")[1] for frame in at.get("dataframe")], "focus": "lm-kline-focus" in html,
+            "caption": "这是过去的你，不是未来的 K 线。" in html}
+
+
+def clicks_around(at) -> list[dict]:
+    """P-1: one press, then the list, the asset buttons, back to the overview, the switch, the other tab."""
+    steps = []
+    at.text_area(key=THOUGHT_KEY).input(NOTE)
+    at.button[0].click().run()
+    steps.append(step(at, "press"))
+    pick_row(at, "moments_trades_", 0)  # the newest similar trade
+    steps.append(step(at, "trade_row"))
+    widget(at, "button_group", "kline_asset_").set_value("SOL").run()
+    steps.append(step(at, "asset_sol"))
+    pick_row(at, "moments_journal_", 0)  # the diary tab's first row (tabs switch in the browser without a rerun)
+    steps.append(step(at, "diary_row"))
+    widget(at, "button", "kline_back_").click().run()
+    steps.append(step(at, "back"))
+    widget(at, "button_group", "kline_mode_").set_value("around").run()
+    steps.append(step(at, "switch_around"))
+    at.run()
+    steps.append(step(at, "rerun"))
+    return steps
+
+
+SCENARIOS = {"keeps_the_look": keeps_the_look, "clicks_around": clicks_around}
 
 
 def main(argv: list[str]) -> int:

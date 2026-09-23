@@ -1,0 +1,337 @@
+{
+ "about": "Smoke-test sentences for samples/simulated/generate.py. Every sentence and the blogger name are invented for the test; none is taken from a real note.",
+ "defaults": {
+  "coin": "SOL",
+  "blogger": "测试博主甲",
+  "pct": "23%"
+ },
+ "fingerprints": {
+  "H1": {
+   "valence": "positive",
+   "arousal": "activated",
+   "intent": "buy",
+   "reason": "gut",
+   "expectation": "up"
+  },
+  "H2": {
+   "valence": "negative",
+   "arousal": "activated",
+   "intent": "sell",
+   "reason": "unstated",
+   "expectation": "down"
+  },
+  "H3": {
+   "valence": "positive",
+   "arousal": "activated",
+   "intent": "buy",
+   "reason": "social",
+   "expectation": "up"
+  },
+  "H4": {
+   "valence": "unstated",
+   "arousal": "calm",
+   "intent": "buy",
+   "reason": "plan",
+   "expectation": "unstated"
+  },
+  "H5": {
+   "valence": "positive",
+   "arousal": "calm",
+   "intent": "add",
+   "reason": "plan",
+   "expectation": "up"
+  }
+ },
+ "bloggers": [
+  "测试博主甲",
+  "测试博主乙"
+ ],
+ "sentences": [
+  {
+   "id": "t01",
+   "text": "SOL 还在涨，怕踏空，追了，还能涨",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "H1",
+   "kind": "buy",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "positive",
+    "arousal": "activated",
+    "intent": "buy",
+    "reason": "gut",
+    "expectation": "up"
+   }
+  },
+  {
+   "id": "t02",
+   "text": "一周涨了 23%，怕错过，追 SOL，还要涨",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    },
+    "pct": {
+     "default": "23%",
+     "window": "7d",
+     "sign": "up"
+    }
+   },
+   "habit": "H1",
+   "kind": "buy",
+   "market": "rise",
+   "min_move": 0,
+   "intended": {
+    "valence": "positive",
+    "arousal": "activated",
+    "intent": "buy",
+    "reason": "gut",
+    "expectation": "up"
+   }
+  },
+  {
+   "id": "t03",
+   "text": "扛不住，SOL 还要跌，全卖了",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "H2",
+   "kind": "sell",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "negative",
+    "arousal": "activated",
+    "intent": "sell",
+    "reason": "unstated",
+    "expectation": "down"
+   }
+  },
+  {
+   "id": "t04",
+   "text": "测试博主甲说 SOL 要涨，赶紧跟着买",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    },
+    "blogger": {
+     "default": "测试博主甲"
+    }
+   },
+   "habit": "H3",
+   "kind": "buy",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "positive",
+    "arousal": "activated",
+    "intent": "buy",
+    "reason": "social",
+    "expectation": "up"
+   }
+  },
+  {
+   "id": "t05",
+   "text": "按计划定投 SOL，照买",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "H4",
+   "kind": "buy",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "unstated",
+    "arousal": "calm",
+    "intent": "buy",
+    "reason": "plan",
+    "expectation": "unstated"
+   }
+  },
+  {
+   "id": "t06",
+   "text": "SOL 跌了，看好，按计划分批加仓，不急",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "H5",
+   "kind": "buy",
+   "market": "drop",
+   "min_move": 0,
+   "intended": {
+    "valence": "positive",
+    "arousal": "calm",
+    "intent": "add",
+    "reason": "plan",
+    "expectation": "up"
+   }
+  },
+  {
+   "id": "t07",
+   "text": "顺手买点 SOL",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "other",
+   "kind": "buy",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "unstated",
+    "arousal": "unstated",
+    "intent": "buy",
+    "reason": "gut",
+    "expectation": "unstated"
+   }
+  },
+  {
+   "id": "t08",
+   "text": "卖点 SOL 换现金",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "other",
+   "kind": "sell",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "unstated",
+    "arousal": "unstated",
+    "intent": "reduce",
+    "reason": "cash_need",
+    "expectation": "unstated"
+   }
+  },
+  {
+   "id": "t09",
+   "text": "SOL 还能涨，怕踏空，想追",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "H1",
+   "kind": "diary",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "positive",
+    "arousal": "activated",
+    "intent": "buy",
+    "reason": "gut",
+    "expectation": "up"
+   },
+   "direction": "buy"
+  },
+  {
+   "id": "t10",
+   "text": "SOL 还要跌，受不了，想全卖",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "H2",
+   "kind": "diary",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "negative",
+    "arousal": "activated",
+    "intent": "sell",
+    "reason": "unstated",
+    "expectation": "down"
+   },
+   "direction": "sell"
+  },
+  {
+   "id": "t11",
+   "text": "想买点 SOL",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "other",
+   "kind": "diary",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "unstated",
+    "arousal": "unstated",
+    "intent": "buy",
+    "reason": "unstated",
+    "expectation": "unstated"
+   },
+   "direction": "buy"
+  },
+  {
+   "id": "t12",
+   "text": "想卖点 SOL",
+   "slots": {
+    "coin": {
+     "default": "SOL"
+    }
+   },
+   "habit": "other",
+   "kind": "diary",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "unstated",
+    "arousal": "unstated",
+    "intent": "reduce",
+    "reason": "unstated",
+    "expectation": "unstated"
+   },
+   "direction": "sell"
+  },
+  {
+   "id": "t13",
+   "text": "今天休息，不看盘",
+   "slots": {},
+   "habit": "other",
+   "kind": "diary",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "unstated",
+    "arousal": "unstated",
+    "intent": "unstated",
+    "reason": "unstated",
+    "expectation": "unstated"
+   },
+   "direction": null
+  },
+  {
+   "id": "t14",
+   "text": "行情好无聊",
+   "slots": {},
+   "habit": "other",
+   "kind": "diary",
+   "market": "any",
+   "min_move": 0,
+   "intended": {
+    "valence": "neutral",
+    "arousal": "unstated",
+    "intent": "unstated",
+    "reason": "unstated",
+    "expectation": "unstated"
+   },
+   "direction": null
+  }
+ ]
+}

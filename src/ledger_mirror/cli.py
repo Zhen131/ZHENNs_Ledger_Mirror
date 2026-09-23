@@ -70,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     look.add_argument("--model", default=None)
     look.add_argument("--notes", default=None, help="notes_sources.json: sentence sources for the table")
     look.add_argument("--exclude", default=None, help="excluded_trade_ids.json from `ingest-recall`")
+    look.add_argument("--journal", default=None, help="journal.jsonl: diary entries written without an order, looked at apart from the trades")
+    look.add_argument("--journal-fields", default=None, help="journal_fields.jsonl: the extracted fields of those entries")
 
     demo = sub.add_parser("make-demo", help="the demo ledger: every quantity × k, one opening deposit, the trader's own words")
     demo.add_argument("backup", help="the real export (read only)")
@@ -93,10 +95,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     ui = sub.add_parser("ui", help="the demo pages in a browser: check-up, mirror, look before you leap (needs the [ui] extra)")
     ui.add_argument("backup", nargs="?", default=None, help="a backup file; or give --demo-dir and let the names be inferred")
-    ui.add_argument("--demo-dir", default=None, help="a directory written by make-demo: its *-backup-*.json, notes_sources_demo.json, excluded_trade_ids_demo.json and notes_fields.jsonl are used")
+    ui.add_argument("--demo-dir", default=None, help="a directory holding exactly one *-backup-*.json; its notes_sources_demo.json, excluded_trade_ids_demo.json, notes_fields.jsonl, journal.jsonl and journal_fields.jsonl are used when present and skipped when not")
     ui.add_argument("--notes", default=None, help="notes_sources.json (overrides the inferred one)")
     ui.add_argument("--exclude", default=None, help="excluded_trade_ids.json (overrides the inferred one)")
     ui.add_argument("--fields", default=None, help="notes_fields.jsonl from `extract` (overrides the inferred one; default otherwise: <data-dir>/notes_fields.jsonl)")
+    ui.add_argument("--journal", default=None, help="journal.jsonl (overrides the inferred one)")
+    ui.add_argument("--journal-fields", default=None, help="journal_fields.jsonl (overrides the inferred one)")
     ui.add_argument("--model", default=None, help="Ollama model for page 3 (default qwen2.5:7b)")
     ui.add_argument("--lang", choices=LANGUAGES, default=DEFAULT_LANGUAGE, help="interface language to open in (default en); the sidebar switch and ?lang= in the URL override it")
     ui.add_argument("--port", type=int, default=8501)
@@ -115,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         check_real_data_paths(
             args.backup,
             [data_dir, getattr(args, "out", None), getattr(args, "json", None), getattr(args, "charts_dir", None)],
-            side_files=[getattr(args, name, None) for name in ("notes", "gold", "exclude", "sheet")],
+            side_files=[getattr(args, name, None) for name in ("notes", "gold", "exclude", "sheet", "journal", "journal_fields")],
         )
     except RealDataInsideRepoError as error:
         print(error, file=sys.stderr)
@@ -218,9 +222,13 @@ def main(argv: list[str] | None = None) -> int:
         from .i18n import text
         from .look import build_look, look_template
 
+        diary = None
+        if args.journal:
+            diary, diary_note = load_diary(backup, store, args.journal, args.journal_fields)
+            print(diary_note)
         model = LocalModel(model=args.model or DEFAULT_MODEL)
         run = ExtractionPipeline(model).run(args.thought)
-        look = build_look(run.fields, table)
+        look = build_look(run.fields, table, diary)
         print("Fields:", run.fields.model_dump_json(exclude={"evidence", "summary_en"}))
         print("\nFact sheet:\n" + look.sheet())
         paragraph, source = Summarizer(model).run(look.sheet(), look_template(look))
@@ -228,6 +236,11 @@ def main(argv: list[str] | None = None) -> int:
         light = look.light
         print(f"\nLight ({look.main}, {look.days}-day scores): {text('en', f'verdict.level.{light.level}')} "
               f"— similar due {light.group_due}, right {light.group_right}; usual due {light.usual.due}, right {light.usual.right}")
+        if look.journal is not None:
+            light = look.journal.light
+            print(f"Diary light ({look.journal.main}, {look.days}-day scores): {text('en', f'verdict.level.{light.level}')} "
+                  f"— similar entries {len(look.journal.facts.matched)}, due {light.group_due}, right {light.group_right}; "
+                  f"usual due {light.usual.due}, right {light.usual.right}")
         return 0
 
     return 1
@@ -235,6 +248,20 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def load_diary(backup, store: CandleStore, journal: str | Path, journal_fields: str | Path | None, now=None) -> tuple[pd.DataFrame, str]:
+    """The diary's table and one line saying what was read (``look`` prints it)."""
+    from .journal import journal_markets, journal_table, load_journal, load_journal_fields
+
+    entries = load_journal(journal)
+    fields = load_journal_fields(journal_fields) if journal_fields else {}
+    table = journal_table(entries, fields, store, journal_markets(backup, entries, store), now=now)
+    directed = int(table["type"].isin(("buy", "sell")).sum()) if len(table) else 0
+    note = f"diary: {len(entries)} entries, {sum(1 for e in entries if e.id in fields)} with fields, {directed} with a direction"
+    if not journal_fields:
+        note += " (no --journal-fields: no entry has fields, so none has a direction)"
+    return table, note
 
 
 def sentences_to_extract(trades: pd.DataFrame, notes: dict[str, dict[str, str]] | None = None) -> list[tuple[str, str, str]]:
@@ -478,14 +505,26 @@ class UiPathError(ValueError):
     """A file the demo pages need is missing or ambiguous."""
 
 
-DEMO_SIDE_FILES = {"notes": "notes_sources_demo.json", "exclude": "excluded_trade_ids_demo.json", "fields": "notes_fields.jsonl"}
+DEMO_SIDE_FILES = {
+    "notes": "notes_sources_demo.json",
+    "exclude": "excluded_trade_ids_demo.json",
+    "fields": "notes_fields.jsonl",
+    "journal": "journal.jsonl",
+    "journal_fields": "journal_fields.jsonl",
+}
 
 
 def resolve_ui_paths(args, data_dir: Path) -> dict[str, Path | None]:
-    """The backup and side files the pages read. With --demo-dir the standard names
-    are inferred and must all exist; explicit arguments override the inference."""
+    """The backup and side files the pages read. With --demo-dir the backup must be the one
+    *-backup-*.json there; each side file with its standard name is used when present and
+    skipped, with a line on the terminal, when not. Explicit arguments override the inference,
+    and an explicit file that does not exist is an error."""
     backup = Path(args.backup) if args.backup else None
-    chosen = {name: (Path(getattr(args, name)) if getattr(args, name) else None) for name in DEMO_SIDE_FILES}
+    chosen = {name: (Path(getattr(args, name)) if getattr(args, name, None) else None) for name in DEMO_SIDE_FILES}
+    for name, path in chosen.items():
+        if path is not None and not path.is_file():
+            raise UiPathError(f"--{name.replace('_', '-')}: file not found: {path}")
+    missing: list[Path] = []
     if args.demo_dir:
         demo = Path(args.demo_dir)
         if not demo.is_dir():
@@ -497,16 +536,19 @@ def resolve_ui_paths(args, data_dir: Path) -> dict[str, Path | None]:
             backup = found[0]
         for name, file_name in DEMO_SIDE_FILES.items():
             if chosen[name] is None:
-                chosen[name] = demo / file_name
+                if (demo / file_name).is_file():
+                    chosen[name] = demo / file_name
+                else:
+                    missing.append(demo / file_name)
     if backup is None:
         raise UiPathError("give a backup file or --demo-dir")
     if not backup.is_file():
         raise UiPathError(f"backup not found: {backup}")
     if chosen["fields"] is None and (data_dir / "notes_fields.jsonl").is_file():
         chosen["fields"] = data_dir / "notes_fields.jsonl"
-    for name, path in chosen.items():
-        if path is not None and not path.is_file():
-            raise UiPathError(f"--{name}: file not found: {path}")
+    for path in missing:
+        if not (path.name == "notes_fields.jsonl" and chosen["fields"] is not None):
+            print(f"ui: no {path.name} in {path.parent}; going on without it")
     return {"backup": backup, **chosen}
 
 
@@ -519,9 +561,9 @@ def build_ui_command(paths: dict[str, Path | None], data_dir: Path, port: int, o
     for key, value in STREAMLIT_THEME.items():
         command += [f"--{key}", value]
     command += ["--", "--backup", str(paths["backup"]), "--data-dir", str(data_dir)]
-    for name in ("notes", "exclude", "fields"):
+    for name in ("notes", "exclude", "fields", "journal", "journal_fields"):
         if paths.get(name) is not None:
-            command += [f"--{name}", str(paths[name])]
+            command += [f"--{name.replace('_', '-')}", str(paths[name])]
     if model:
         command += ["--model", model]
     command += ["--lang", lang]
@@ -560,7 +602,7 @@ def run_ui(args, data_dir: Path) -> int:
         print(f"ui: {error}", file=sys.stderr)
         return 2
     try:
-        check_real_data_paths(paths["backup"], [data_dir], side_files=[paths["notes"], paths["exclude"], paths["fields"]])
+        check_real_data_paths(paths["backup"], [data_dir], side_files=[paths[name] for name in DEMO_SIDE_FILES])
     except RealDataInsideRepoError as error:
         print(error, file=sys.stderr)
         return 2

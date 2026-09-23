@@ -35,6 +35,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--notes", default=None)
     parser.add_argument("--exclude", default=None)
     parser.add_argument("--fields", default=None)
+    parser.add_argument("--journal", default=None)
+    parser.add_argument("--journal-fields", default=None)
     parser.add_argument("--model", default=None)
     parser.add_argument("--lang", choices=LANGUAGES, default=DEFAULT_LANGUAGE)
     parser.add_argument("--offline", action="store_true")
@@ -58,8 +60,9 @@ def remember_language(default: str) -> None:
 
 
 @st.cache_resource(show_spinner=False)
-def load(backup: str, data_dir: str, notes: str | None, exclude: str | None, fields: str | None, offline: bool):
-    return load_demo(backup, data_dir, notes=notes, exclude=exclude, fields=fields, offline=offline)
+def load(backup: str, data_dir: str, notes: str | None, exclude: str | None, fields: str | None, offline: bool,
+         journal: str | None = None, journal_fields: str | None = None):
+    return load_demo(backup, data_dir, notes=notes, exclude=exclude, fields=fields, offline=offline, journal=journal, journal_fields=journal_fields)
 
 
 def main() -> None:
@@ -69,7 +72,7 @@ def main() -> None:
     st.set_page_config(page_title=t("app.title"), page_icon="🪞", layout="wide", initial_sidebar_state="expanded")
     st.html(f"<style>{CSS}</style>")
     with st.spinner(t("app.loading")):
-        data = load(args.backup, args.data_dir, args.notes, args.exclude, args.fields, args.offline)
+        data = load(args.backup, args.data_dir, args.notes, args.exclude, args.fields, args.offline, args.journal, args.journal_fields)
 
     def checkup() -> None:
         pages.page_checkup(data, lang)

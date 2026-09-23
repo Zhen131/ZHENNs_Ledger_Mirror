@@ -55,7 +55,7 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
     if not pressed:
         return
     with st.spinner(t("look.spinner")):
-        result = run_look(thought, data.table, model_name, language=language)
+        result = run_look(thought, data.table, model_name, language=language, journal=data.journal)
     if isinstance(result, LookError):
         st.warning(result.message)
         return

@@ -98,6 +98,7 @@ class DemoData:
     offline_note: str | None
     fields_note: str | None
     now: datetime
+    journal: pd.DataFrame | None = None  # the diary's table (``journal.journal_table``); None when no diary was given
 
 
 def load_demo(
@@ -109,11 +110,14 @@ def load_demo(
     offline: bool = True,
     now: datetime | None = None,
     store: CandleStore | None = None,
+    journal: str | Path | None = None,
+    journal_fields: str | Path | None = None,
 ) -> DemoData:
     """Read the backup once and compute everything the pages need. Reads only; never writes.
 
     ``store`` lets a test inject fake candles; the pages let ``load_demo``
-    open the cache under ``data_dir``.
+    open the cache under ``data_dir``. ``journal`` (and its ``journal_fields``)
+    is the diary, scored on the same candles; without it nothing changes.
     """
     now = now or datetime.now(timezone.utc)
     loaded = load_backup(backup)
@@ -122,6 +126,13 @@ def load_demo(
     markets = ensure_candles(loaded, trades, store)
     bundle = prepare_table(trades, store, markets, fields_path=fields, notes_path=notes, now=now, horizons=LOOK_HORIZONS)
     indicators = compute_checkup(bundle.scored, store, markets, now=now)
+    diary = None
+    if journal is not None:
+        from ..journal import journal_markets, journal_table, load_journal, load_journal_fields
+
+        entries = load_journal(journal)
+        diary_fields = load_journal_fields(journal_fields) if journal_fields is not None else {}
+        diary = journal_table(entries, diary_fields, store, journal_markets(loaded, entries, store), now=now)
     return DemoData(
         backup=loaded,
         trades=trades,
@@ -134,6 +145,7 @@ def load_demo(
         offline_note=store.offline_note() if store.offline else None,
         fields_note=bundle.fields_note,
         now=now,
+        journal=diary,
     )
 
 

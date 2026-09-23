@@ -255,8 +255,11 @@ def test_ui_paths_come_from_the_demo_dir_and_missing_files_are_named(tmp_path):
     other.write_text("", encoding="utf-8")
     assert resolve_ui_paths(parse(["ui", "--demo-dir", str(demo), "--fields", str(other)]), tmp_path)["fields"] == other
     (demo / "notes_fields.jsonl").unlink()
+    # 52B S-5 (A0-18) turned "an inferred side file must exist" into "used when present, skipped when not";
+    # a file named on the command line that does not exist is still refused, and the error names it
     with pytest.raises(UiPathError, match="notes_fields.jsonl"):
-        resolve_ui_paths(parse(["ui", "--demo-dir", str(demo)]), tmp_path)
+        resolve_ui_paths(parse(["ui", "--demo-dir", str(demo), "--fields", str(demo / "notes_fields.jsonl")]), tmp_path)
+    assert resolve_ui_paths(parse(["ui", "--demo-dir", str(demo)]), tmp_path)["fields"] is None
     (demo / "y-backup-v3.json").write_text("{}", encoding="utf-8")
     with pytest.raises(UiPathError, match="exactly one"):
         resolve_ui_paths(parse(["ui", "--demo-dir", str(demo), "--fields", str(other)]), tmp_path)

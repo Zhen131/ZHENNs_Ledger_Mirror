@@ -169,3 +169,33 @@ def test_page_two_with_a_cache_has_the_two_cards_after_the_quadrants():
     for page in pages:
         assert not page["exception"], page
         assert page["titles"][-2:] == ([text(page["language"], "crowd.buy.title"), text(page["language"], "crowd.sell.title")])
+
+
+# ---------------------------------------------------------------- the words (S-5): both tables, no English in the Chinese pieces
+
+
+def test_every_crowd_piece_in_chinese_leaks_no_english_and_carries_the_same_numbers(demo, monkeypatch):
+    import re
+    from collections import Counter
+
+    from ledger_mirror import i18n
+    from ledger_mirror.i18n import EN, SAME_IN_EVERY_LANGUAGE
+    from ledger_mirror.ui.data import Moment, crowd_rows
+
+    monkeypatch.setattr(i18n, "MISSING", set())
+    moments = [Moment(key, at, "BTC", "buy", 1.0, "x", None, "not_due") for key, at in list(demo.lookup.trades_at().items())[:12]]
+
+    def pieces(language: str) -> str:
+        parts = [components.crowd_tag(demo.crowd.latest(), FIXED_NOW.date(), language), components.crowd_tag(demo.crowd.latest(), date(2026, 9, 30), language)]
+        parts += [components.crowd_that_day(demo.crowd.on(m.at), language) for m in moments]
+        parts.append(components.with_crowd(components.moment_rows(moments, language), moments, demo.crowd, language).to_csv(index=False))
+        parts += [components.crowd_card(crowd_rows(demo.table, demo.crowd_trades, kind), kind, demo.crowd.last, 30, language) for kind in ("buy", "sell")]
+        return re_text("\n".join(parts))
+
+    english, chinese = pieces("en"), pieces("zh-CN")
+    number = re.compile(r"[+-]?\d[\d,]*(?:\.\d+)?%?")
+    assert Counter(number.findall(english)) == Counter(number.findall(chinese))
+    leaks = [(key, part) for key, sentence in EN.items() if key not in SAME_IN_EVERY_LANGUAGE
+             for part in re.split(r"\{[^}]*\}", sentence) if len(part) >= 6 and part in chinese]
+    assert not leaks, leaks
+    assert i18n.MISSING == set() and "人群" in chinese and "那天没有指数" in chinese

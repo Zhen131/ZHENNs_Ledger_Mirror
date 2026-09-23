@@ -4,13 +4,20 @@ It never sees the notes or the trades — only the counts and averages the
 arithmetic produced. That is what keeps it from advising: it has nothing to
 advise with. A deterministic guard rejects any output that slips into
 "you should"; the fallback is a template built from the same facts.
+
+Two more guards (52B S-3, the C0-7 that 05D left open): every percentage in
+the paragraph must be one the fact sheet states, with the sheet's sign when
+the paragraph writes one; and the paragraph may not use the fixed words of a
+verdict the sheet does not give (both languages' words are checked). Any of
+the three failing: one rewrite with the problems named, then the template.
 """
 
 from __future__ import annotations
 
 import re
 
-from ..i18n import DEFAULT_LANGUAGE, text
+from ..i18n import DEFAULT_LANGUAGE, LANGUAGES, TABLES, text
+from ..verdict import LEVELS
 from .client import LocalModel
 
 DISCLAIMER = "This is a summary of your own past records, not investment advice."
@@ -25,7 +32,8 @@ SYSTEM = """You write a short mirror for a trader: a few plain sentences that re
 2. Never tell the trader what to do. No "should", "consider", "recommend", "advice", "better to", "avoid", "wait for", "good time", "bad time". Do not use the words "buy" or "sell" as suggestions; past-tense statements of what they did are fine.
 3. Speak to the trader as "you". Keep it to 3–5 sentences. No headings, no bullet points.
 4. If the fact sheet says there are no similar past moments, say so in one sentence.
-5. End without any closing advice or encouragement."""
+5. End without any closing advice or encouragement.
+6. If the fact sheet gives a verdict, say it in the fact sheet's exact words; never reach a verdict of your own."""
 
 # Appended to the user message when the interface is not in English. The fact
 # sheet the model reads stays English; only the language it answers in changes.
@@ -39,6 +47,9 @@ WRITE_IN = {
         "用简体中文写这面镜子。不要写免责声明，不要写「仅供参考」「不构成投资建议」这类话，结尾那句程序会自己加。"
         "数字、正负号、百分比、日期一律照事实单原样抄写，不要改成中文数字，不要改写日期格式。"
         "best 写成「最高」，worst 写成「最低」；不要用「最好」这个词。"
+        "如果事实单给了结论，照原话说，不要自己下结论；结论只有四种说法："
+        + "，".join(f"{TABLES['en'][f'verdict.level.{level}']} 写「{TABLES['zh-CN'][f'verdict.level.{level}']}」" for level in LEVELS)
+        + "。"
     ),
 }
 
@@ -52,6 +63,55 @@ FORBIDDEN = re.compile(
 
 def violates(text: str) -> list[str]:
     return sorted({m.group(0).lower() for m in FORBIDDEN.finditer(text)})
+
+
+# A percentage with the sign written right before it, if any: +2.0%, -12.9%, −3%, 18.5 %, 44.5％.
+PERCENT = re.compile(r"([+\-−]?)(\d+(?:\.\d+)?)\s*[%％]")
+
+
+def _percentages(text: str) -> list[tuple[str, float, str]]:
+    """(sign as written: '+', '-' or '', the number, the percentage as written)."""
+    return [("-" if m.group(1) in ("-", "−") else m.group(1), float(m.group(2)), m.group(0)) for m in PERCENT.finditer(text)]
+
+
+def percent_problems(paragraph: str, sheet: str) -> list[str]:
+    """Percentages in the paragraph that the sheet does not state, or whose written sign differs from the sheet's.
+    A sheet number without a sign (a share such as 44.5%) counts as positive."""
+    known: dict[float, set[str]] = {}
+    for sign, number, _ in _percentages(sheet):
+        known.setdefault(number, set()).add(sign or "+")
+    problems = []
+    for sign, number, written in _percentages(paragraph):
+        if number not in known or (sign and sign not in known[number]):
+            problems.append(written.strip())
+    return problems
+
+
+def level_words(level: str) -> list[str]:
+    """A verdict level's fixed words in every language the pages offer."""
+    return [TABLES[language][f"verdict.level.{level}"] for language in LANGUAGES]
+
+
+def verdict_problems(paragraph: str, sheet: str) -> list[str]:
+    """Fixed verdict words in the paragraph for a level the sheet does not give (the sheet is English)."""
+    given = {level for level in LEVELS if TABLES["en"][f"verdict.level.{level}"] in sheet}
+    lowered = paragraph.lower()
+    return [word for level in LEVELS if level not in given for word in level_words(level) if word.lower() in lowered]
+
+
+def problems_message(paragraph: str, sheet: str) -> str:
+    """What the rewrite request names; empty when the paragraph passes all three guards.
+    With advice words alone it is the sentence the summarizer always sent."""
+    parts = []
+    if violates(paragraph):
+        parts.append("Your previous draft contained advice words (" + ", ".join(violates(paragraph)) + "). Rewrite it with facts only.")
+    if percent_problems(paragraph, sheet):
+        parts.append("Your previous draft gave percentages that are not in the fact sheet or carry the wrong sign ("
+                     + ", ".join(percent_problems(paragraph, sheet)) + "). Copy every percentage from the fact sheet exactly, sign included.")
+    if verdict_problems(paragraph, sheet):
+        parts.append("Your previous draft stated a verdict the fact sheet does not give (" + ", ".join(verdict_problems(paragraph, sheet))
+                     + "). Say the fact sheet's verdict in its exact words, or leave it out.")
+    return " ".join(parts)
 
 
 class Summarizer:
@@ -68,10 +128,11 @@ class Summarizer:
         if language in WRITE_IN:
             user += f"\n\n{WRITE_IN[language]}"
         draft = self.model.chat_text(self.name, SYSTEM, user, self.temperature).strip()
-        if violates(draft):
-            retry = user + "\n\nYour previous draft contained advice words (" + ", ".join(violates(draft)) + "). Rewrite it with facts only."
+        problems = problems_message(draft, fact_sheet)
+        if problems:
+            retry = user + "\n\n" + problems
             draft = self.model.chat_text(self.name, SYSTEM, retry, 0.0).strip()
         closing = disclaimer(language)
-        if violates(draft) or not draft:
+        if problems_message(draft, fact_sheet) or not draft:
             return f"{fallback}\n\n{closing}", "template"
         return f"{draft}\n\n{closing}", "model"

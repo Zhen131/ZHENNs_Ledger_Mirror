@@ -70,7 +70,9 @@ SELL_STYLE = {"H2": "panic"}
 FULL = {"trades": 1314, "diaries": 1665}
 TRADE_PLAN = {"buy": {"H1": 150, "H3": 120, "H4": 150, "H5": 100}, "sell": {"H2": 110}}
 DIARY_DIRECTIONS = {"buy": 750, "sell": 415, "none": 500}
-DIARY_PLAN = {"buy": {"H1": 250, "H3": 200, "H5": 150}, "sell": {"H2": 220}, "none": {}}
+# Habits that aim at the same third must fit into it: 70% × (H1 + H3) and 70% × H2 stay
+# below a third of their direction's due entries, or the later habit is left without room.
+DIARY_PLAN = {"buy": {"H1": 170, "H3": 130, "H5": 150}, "sell": {"H2": 160}, "none": {}}
 NONE_DIARY_WITH_COIN = 0.20
 
 DEFAULT_SUMMARY = {"asset_share": {"BTC": 0.4, "ETH": 0.25, "SOL": 0.2, "DOGE": 0.15}}
@@ -686,6 +688,22 @@ def main(argv: list[str] | None = None) -> int:
     diaries.sort(key=lambda e: e.moment)
     for i, d in enumerate(diaries, start=1):
         d.id = f"j-{i:04d}"
+
+    for book in ("habits", "control"):
+        for pool, members in sorted(pools.items()):
+            uses = Counter(e.habit[book] for e in members)
+            parts = []
+            for habit in sorted(uses):
+                due = [e for e in members if e.habit[book] == habit and e.tercile]
+                if habit in TARGET:
+                    inside = sum(e.tercile == TARGET[habit] for e in due)
+                    share = inside / len(due) if due else 0.0
+                    parts.append(f"{habit} {uses[habit]} (due {len(due)}, in the {TARGET[habit]} third {inside} = {share:.0%})")
+                    if book == "habits" and due and share < TARGET_SHARE - 0.05:
+                        print(f"WARNING: {pool} {habit} reached only {share:.0%} of its third", file=sys.stderr)
+                else:
+                    parts.append(f"{habit} {uses[habit]}")
+            print(f"{book} {pool[0]}/{pool[1]}: " + ", ".join(parts))
 
     report = {"assets": assets, "moved_for_money": moved, "now": now.isoformat(), "seed": args.seed}
     for book in ("habits", "control"):

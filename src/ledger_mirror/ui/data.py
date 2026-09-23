@@ -484,6 +484,40 @@ def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAU
     return frame
 
 
+# ---------------------------------------------------------------- page 2: the crowd's mood × your trades (54B S-4)
+
+CROWD_HORIZON = 30  # the score the two crowd cards count
+CROWD_ROWS = (*("extreme_fear", "fear", "neutral", "greed", "extreme_greed"), "usual", "missing")
+
+
+def crowd_rows(table: pd.DataFrame, marks: CrowdMarks, kind: str, horizon: int = CROWD_HORIZON) -> list[dict]:
+    """One row per level of the crowd on the trade's UTC day, then all your trades of ``kind`` ("usual"), then the
+    ones whose day the index lacks ("missing"): how many, how many due at ``horizon``, how many of those right
+    (score above zero), their mean score. Counts only — no verdict, no light. The five levels and "missing"
+    add up to "usual"."""
+    mine = table[table["type"] == kind]
+    levels = [getattr(marks.moods.get(str(key)), "level", None) for key in mine["trade_id"]]
+    column = f"score_{horizon}d"
+
+    def row(key: str, mask) -> dict:
+        part = mine[mask]
+        due = part[column].dropna().astype(float) if column in part else pd.Series(dtype=float)
+        return {
+            "row": key,
+            "n": int(len(part)),
+            "due": int(len(due)),
+            "right": int((due > 0).sum()),
+            "share": float((due > 0).mean()) if len(due) else None,
+            "mean": float(due.mean()) if len(due) else None,
+        }
+
+    level_of = pd.Series(levels, index=mine.index, dtype=object)
+    rows = [row(level, level_of == level) for level in CROWD_ROWS[:5]]
+    rows.append(row("usual", pd.Series(True, index=mine.index)))
+    rows.append(row("missing", level_of.isna()))
+    return rows
+
+
 # ---------------------------------------------------------------- page 3: a look
 
 MOMENT_KINDS = ("buy", "sell", "journal_buy", "journal_sell", "journal_none")  # ``i18n`` holds their labels: moment.kind.<kind>

@@ -149,6 +149,8 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-crowd-extreme_fear, .lm-crowd-fear {{ background: {DANGER}; }}
 .lm-crowd-greed, .lm-crowd-extreme_greed {{ background: {SUCCESS}; }}
 .lm-crowd-fear, .lm-crowd-greed {{ opacity: 0.55; }}
+.lm-crowd-table td .lm-crowd-dot {{ margin-right: 8px; vertical-align: middle; }}
+.lm-crowd-table tr.lm-crowd-total td {{ border-top: 1px solid {BORDER_STRONG}; }}
 
 /* ---- accent card (the paragraph on page 3) ---- */
 .lm-accent-card {{ background: {ACCENT_SOFT}; border: 1px solid {BORDER}; border-radius: 20px; padding: 22px 26px; }}

@@ -79,3 +79,93 @@ def test_page_three_shows_the_tag_the_column_and_the_line(scenario, tag_zh, tag_
         assert page["crowd"]["journal"] == [made_up(date(2025, 1, 20), language)]  # j-0001: 21:15 in UTC+8 is 13:15 UTC on the 20th
         line = f"{text(language, 'crowd.that_day', mood=made_up(date(2025, 2, 3), language))}"
         assert f'<p class="lm-kline-note">{line}</p>' in page["that_day"]  # around the first trade
+
+
+# ---------------------------------------------------------------- page 2: the crowd × your trades (S-4, P-2)
+
+
+@pytest.fixture
+def demo(tmp_path, sample_backup, fake_store):
+    from ledger_mirror.ui.data import load_demo
+    from tests.conftest import SAMPLE
+    from tests.test_crowd_data import write_made_up_cache
+    from tests.test_journal import JOURNAL, JOURNAL_FIELDS
+    from tests.test_ui_data import write_fields
+
+    write_fields(tmp_path / "notes_fields.jsonl", sample_backup)
+    write_made_up_cache(tmp_path, FIXED_NOW.date())
+    return load_demo(SAMPLE, tmp_path, fields=tmp_path / "notes_fields.jsonl", store=fake_store, now=FIXED_NOW, journal=JOURNAL, journal_fields=JOURNAL_FIELDS)
+
+
+@pytest.mark.parametrize("kind", ["buy", "sell"])
+def test_p2_the_five_levels_and_the_missing_add_up_to_all_your_trades_of_that_kind(demo, kind):
+    from ledger_mirror.ui.data import crowd_rows
+
+    rows = {row["row"]: row for row in crowd_rows(demo.table, demo.crowd_trades, kind)}
+    assert list(rows) == ["extreme_fear", "fear", "neutral", "greed", "extreme_greed", "usual", "missing"]
+    mine = demo.table[demo.table["type"] == kind]
+    assert rows["usual"]["n"] == len(mine) > 0
+    assert sum(rows[level]["n"] for level in crowd.LEVELS) + rows["missing"]["n"] == rows["usual"]["n"]
+    assert sum(rows[level]["due"] for level in crowd.LEVELS) + rows["missing"]["due"] == rows["usual"]["due"]
+    # the same counts worked out another way: each trade's UTC date through the made-up cache's formula
+    moments = demo.lookup.trades_at()
+    expected: dict[str, list[float]] = {}
+    for trade in mine.itertuples():
+        day = moments[str(trade.trade_id)].tz_convert("UTC").date()
+        level = "missing" if day == GAP else crowd.PROVIDER_NAMES[NAMES[day.toordinal() % 5]]
+        expected.setdefault(level, []).append(trade.score_30d)
+    for level in (*crowd.LEVELS, "missing"):
+        scores = [s for s in expected.get(level, []) if s == s]  # NaN: not due
+        assert rows[level]["n"] == len(expected.get(level, [])) and rows[level]["due"] == len(scores), level
+        assert rows[level]["right"] == sum(1 for s in scores if s > 0)
+        assert rows[level]["mean"] == (pytest.approx(sum(scores) / len(scores)) if scores else None)
+    assert rows["missing"]["n"] == sum(1 for t in mine.itertuples() if moments[str(t.trade_id)].date() == GAP)
+
+
+def test_the_card_reports_counts_only_in_both_languages(demo):
+    from ledger_mirror.agents.summarizer import violates
+    from ledger_mirror.ui.data import crowd_rows
+
+    rows = crowd_rows(demo.table, demo.crowd_trades, "buy")
+    zh = components.crowd_card(rows, "buy", demo.crowd.last, 30, "zh-CN")
+    en = components.crowd_card(rows, "buy", demo.crowd.last, 30, "en")
+    assert zh.startswith('<div class="lm-card"><p class="lm-card-title">人群情绪 × 你的买入</p>')
+    assert "缓存到 2026-09-19" in zh and "看 30 天成绩" in zh and "只报数，不下结论、不亮灯。" in zh
+    assert "<th>那天人群</th>" in zh and "30 天到期" in zh and "你平时（全部）" in zh and "缺指数" in zh
+    assert en.startswith('<div class="lm-card"><p class="lm-card-title">Crowd mood × your buys</p>') and "No index that day" in en
+    for level in crowd.LEVELS:
+        assert f'<span class="lm-crowd-dot lm-crowd-{level}"></span>{text("zh-CN", f"crowd.level.{level}")}</td>' in zh
+    for card in (zh, en):
+        assert "lm-light" not in card  # no light, no verdict words
+        for level in ("worse", "better", "no_difference", "too_few"):
+            assert text("en", f"verdict.level.{level}") not in card and text("zh-CN", f"verdict.level.{level}") not in card
+    assert violates(re_text(zh)) == [] and violates(re_text(en)) == []  # the card's sub says "no verdict", never advice
+
+
+def re_text(html: str) -> str:
+    """The words a card shows: tags dropped, entities (``&#x27;``) turned back into characters."""
+    import re
+    from html import unescape
+
+    return unescape(re.sub(r"<[^>]+>", " ", html))
+
+
+def test_the_cards_numbers_are_the_same_in_both_languages(demo):
+    import re
+    from collections import Counter
+
+    from ledger_mirror.ui.data import crowd_rows
+
+    for kind in ("buy", "sell"):
+        rows = crowd_rows(demo.table, demo.crowd_trades, kind)
+        number = re.compile(r"[+-]?\d+(?:\.\d+)?%?")
+        zh = re_text(components.crowd_card(rows, kind, demo.crowd.last, 30, "zh-CN"))
+        en = re_text(components.crowd_card(rows, kind, demo.crowd.last, 30, "en"))
+        assert Counter(number.findall(zh)) == Counter(number.findall(en))
+
+
+def test_page_two_with_a_cache_has_the_two_cards_after_the_quadrants():
+    pages = run_page("crowd_page_two")
+    for page in pages:
+        assert not page["exception"], page
+        assert page["titles"][-2:] == ([text(page["language"], "crowd.buy.title"), text(page["language"], "crowd.sell.title")])

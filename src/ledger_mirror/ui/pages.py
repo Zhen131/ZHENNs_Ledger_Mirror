@@ -20,7 +20,7 @@ from ..crowd import CrowdIndex
 from ..i18n import DEFAULT_LANGUAGE, translator
 from ..prices import CANDLE_COLUMNS
 from . import charts, components, kline
-from .data import DemoData, LookError, Moments, checkup_cards, checkup_details, headline_counts, mirror_rows, quadrant_frame, run_look
+from .data import CROWD_HORIZON, DemoData, LookError, Moments, checkup_cards, crowd_rows, checkup_details, headline_counts, mirror_rows, quadrant_frame, run_look
 from .kline import asset_counts
 from .state import AROUND, LISTS, OVERVIEW, SHOWN_KEY, THOUGHT_KEY, ChartState, chart_state, listed, remembered_look
 
@@ -57,6 +57,10 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
         frame = quadrant_frame(data.table, language=language)
         st.html(components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0)))
         st.altair_chart(charts.quadrant_bars(frame, language), use_container_width=True, theme=None)
+    if data.crowd is not None and data.crowd_trades is not None:  # 54B: only with the crowd's cache; without it the page is 53's
+        for kind in ("buy", "sell"):
+            rows = crowd_rows(data.table, data.crowd_trades, kind)
+            st.html(components.crowd_card(rows, kind, data.crowd.last, CROWD_HORIZON, language))
 
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:

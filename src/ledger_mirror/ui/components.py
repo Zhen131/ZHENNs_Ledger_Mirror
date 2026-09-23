@@ -393,6 +393,31 @@ def crowd_that_day(mood, language: str = DEFAULT_LANGUAGE) -> str:
     return f'<p class="lm-kline-note">{escape(text(language, "crowd.that_day", mood=mood_text(mood, language)))}</p>'
 
 
+def crowd_card(rows: list[dict], kind: str, last, days: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """Page 2's card for one kind (``buy`` or ``sell``): the five levels, your usual, the days without an index."""
+    t = translator(language)
+    head = (
+        f"<tr><th>{escape(t('crowd.col.level'))}</th><th class=\"lm-num\">{escape(t('crowd.col.n'))}</th>"
+        f"<th class=\"lm-num\">{escape(t('crowd.col.due', days=days))}</th><th class=\"lm-num\">{escape(t('crowd.col.share'))}</th>"
+        f"<th class=\"lm-num\">{escape(t('crowd.col.mean'))}</th></tr>"
+    )
+    body = []
+    for row in rows:
+        key = row["row"]
+        if key in ("usual", "missing"):
+            name, klass = t(f"crowd.row.{key}"), ' class="lm-crowd-total"'
+        else:
+            name, klass = t(f"crowd.level.{key}"), ""
+        dot = "" if key in ("usual", "missing") else f'<span class="lm-crowd-dot lm-crowd-{key}"></span>'
+        share = "—" if row["share"] is None else f"{row['share'] * 100:.1f}%"
+        body.append(
+            f"<tr{klass}><td class=\"lm-field\">{dot}{escape(name)}</td><td class=\"lm-num\">{row['n']}</td><td class=\"lm-num\">{row['due']}</td>"
+            f"<td class=\"lm-num\">{share}</td>{_score_cell(math.nan if row['mean'] is None else row['mean'], percent(row['mean']))}</tr>"
+        )
+    table = f'<table class="lm-table lm-crowd-table">{head}{"".join(body)}</table>'
+    return card_for(f"crowd.{kind}", table, language, last=last.isoformat(), days=days)
+
+
 def with_crowd(rows: pd.DataFrame, moments: list, index, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
     """The list's rows with one more column, the crowd that day, before the words."""
     frame = rows.copy()
@@ -439,5 +464,5 @@ __all__ = [
     "accent_card", "card", "card_for", "card_head", "card_head_for", "checkup_headline_items", "details_side", "facts_html",
     "field_rows_html", "hint", "indicator_grid", "light_badge", "look_byline", "look_result_html", "metric_grid", "mirror_headline_items",
     "mirror_table_html", "page_head", "percent", "score_text", "sidebar_foot", "sidebar_head",
-    "crowd_tag", "crowd_that_day", "focus_line", "mood_text", "simulated_banner", "with_crowd", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
+    "crowd_card", "crowd_tag", "crowd_that_day", "focus_line", "mood_text", "simulated_banner", "with_crowd", "kline_html", "kline_note", "kline_spec", "moment_headers", "moment_label", "moment_rows", "shorten",
 ]

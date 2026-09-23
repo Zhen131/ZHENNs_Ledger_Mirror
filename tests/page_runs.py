@@ -216,6 +216,32 @@ def crowd_on_page_three(until) -> list[dict]:
     return seen_pages
 
 
+def crowd_on_page_two() -> list[dict]:
+    """Page 2 with a made-up crowd cache: the card titles in page order."""
+    import re
+
+    from streamlit.testing.v1 import AppTest
+
+    seen_pages = []
+    with tempfile.TemporaryDirectory() as folder:
+        stage(Path(folder), crowd_until=FIXED_NOW.date())
+        for language in ("zh-CN", "en"):
+            STAGE["language"] = language
+            at = AppTest.from_function(mirror_page, default_timeout=60)
+            at.run()
+            bodies = [element.proto.body for element in at.get("html")]
+            titles = [m.group(1) for b in bodies for m in [re.search(r'<p class="lm-card-title">([^<]*)</p>', b)] if m]
+            seen_pages.append({"language": language, "exception": [str(e.value) for e in at.exception], "titles": titles})
+    return seen_pages
+
+
+def mirror_page():
+    from ledger_mirror.ui import pages
+    from tests.page_runs import STAGE
+
+    pages.page_mirror(STAGE["data"], STAGE["language"])
+
+
 SCENARIOS = {"keeps_the_look": keeps_the_look, "clicks_around": clicks_around}
 APP_SCENARIOS = {
     "banner_simulated": lambda: banner_on_every_page("simulated-ledger-backup-v3.json"),
@@ -224,6 +250,7 @@ APP_SCENARIOS = {
     "banner_flag": lambda: banner_on_every_page("sample_backup.json", "--simulated"),
     "crowd_today": lambda: crowd_on_page_three(FIXED_NOW.date()),
     "crowd_earlier": lambda: crowd_on_page_three(FIXED_NOW.date().replace(day=1)),
+    "crowd_page_two": crowd_on_page_two,
 }
 
 

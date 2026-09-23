@@ -24,6 +24,7 @@ import pandas as pd
 
 from ..backup import Backup, load_backup, trades_frame
 from ..checkup import SMALL_SAMPLE, Indicator, compute_checkup, fmt_value
+from ..crowd import CrowdIndex, CrowdMarks, attach, load_index
 from ..decisions import load_excluded_ids, mark_non_decisions
 from ..i18n import DEFAULT_LANGUAGE, EN, text, translator, value_label
 from ..mirror import load_fields, mirror_table, quadrant_groups, silence_statistics, spoken
@@ -97,6 +98,9 @@ class MomentLookup:
     words: dict[str, str]  # trade id → the sentence the trade carries
     journal: dict[str, tuple[datetime, float | None, str]] = field(default_factory=dict)  # diary id → (moment UTC, that hour's close, the sentence)
 
+    def trades_at(self) -> dict[str, datetime]:
+        return {key: at for key, (at, _) in self.trades.items()}
+
 
 @dataclass
 class DemoData:
@@ -115,6 +119,9 @@ class DemoData:
     lookup: MomentLookup | None = None  # page 3's similar moments: when, at what price, in which words
     store: CandleStore | None = None  # the hourly candles the K-line chart on page 3 draws
     chart_markets: dict[str, tuple[Provider, str]] = field(default_factory=dict)  # the trades' markets and the diary's
+    crowd: CrowdIndex | None = None  # the crowd's mood from <data-dir>/crowd/ (54B); None when there is no cache
+    crowd_trades: CrowdMarks | None = None  # every trade's mood by its UTC date; None without a cache
+    crowd_journal: CrowdMarks | None = None  # every diary entry's; None without a cache or without a diary
 
 
 def load_demo(
@@ -134,6 +141,9 @@ def load_demo(
     ``store`` lets a test inject fake candles; the pages let ``load_demo``
     open the cache under ``data_dir``. ``journal`` (and its ``journal_fields``)
     is the diary, scored on the same candles; without it nothing changes.
+    The crowd's mood is read from ``<data_dir>/crowd/`` when that cache exists;
+    without it nothing changes either. It is attached to the trades and the
+    diary by UTC date and never enters the look (54B).
     """
     now = now or datetime.now(timezone.utc)
     loaded = load_backup(backup)
@@ -162,6 +172,9 @@ def load_demo(
             entry.id: (entry.moment_utc, closes.at(diary_markets.get(entry.asset or DEFAULT_ASSET), entry.moment_utc), entry.text)
             for entry in entries
         }
+    crowd = load_index(data_dir)
+    crowd_trades = attach(crowd, lookup.trades_at()) if crowd is not None else None
+    crowd_journal = attach(crowd, {key: at for key, (at, _, _) in lookup.journal.items()}) if crowd is not None and diary is not None else None
     return DemoData(
         backup=loaded,
         trades=trades,
@@ -178,6 +191,9 @@ def load_demo(
         lookup=lookup,
         store=store,
         chart_markets=chart_markets,
+        crowd=crowd,
+        crowd_trades=crowd_trades,
+        crowd_journal=crowd_journal,
     )
 
 

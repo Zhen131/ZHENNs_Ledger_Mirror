@@ -175,3 +175,17 @@ def test_without_a_crowd_cache_page_two_has_no_crowd_and_the_chart_before_the_ta
     titles = re.findall(r'<p class="lm-card-title">([^<]*)</p>', page)
     assert titles == [text(language, "mirror.quadrants.title"), text(language, "mirror.table.title")]
     assert page.index("lm-metric-label") < page.index(text(language, "mirror.quadrants.title")) < page.index("chart: ") < page.index(text(language, "mirror.table.title"))
+
+
+# ---------------------------------------------------------------- 56B 〇-5: pages 2 and 3 as the merge of 55, 56 and 57 left them
+
+PAGES_AFTER_55_57 = ROOT / "tests" / "golden" / "pages_after_55_57.txt"
+
+
+def test_pages_two_and_three_are_what_the_merge_of_55_56_and_57_left(rendered):
+    """``tests/golden/pages_after_55_57.txt`` was written once, by ``python -m tests.page_snapshots`` on the merge commit
+    (56B 〇-5), and is never updated. It guards the batches after this one; it replaces none of the tests above."""
+    after = PAGES_AFTER_55_57.read_text(encoding="utf-8")
+    if rendered != after:
+        print("\n".join(difflib.unified_diff(after.splitlines(), rendered.splitlines(), "pages_after_55_57", "now", lineterm="", n=1)))
+    assert rendered == after

@@ -21,6 +21,10 @@ Two more (55B 第五节 S-9, the 9-24 patch), since the sheet holds no number an
 diary any more: the paragraph may carry no digit (half- or full-width) and no
 percent sign; and no more than three sentences. Every number on page 3 is the
 program's — the sentence under the light and the small tables.
+
+One more (55B S-14): the sheet no longer says how far ahead the light looks (the
+light's card does), so the paragraph may not say it either, in any words — 第二天,
+一个月后, N 天后, the next day, a month later, days later. Same handling.
 """
 
 from __future__ import annotations
@@ -182,8 +186,24 @@ def sentence_problems(paragraph: str) -> list[str]:
     return [str(count)] if count > MAX_SENTENCES else []
 
 
+# ---------------------------------------------------------------- 55B S-14: how far ahead, in no words at all
+
+HORIZON_ZH = re.compile(r"第二天|次日|[0-9０-９一二三四五六七八九十百两几数半]+\s*个?\s*(?:天|日|周|星期|礼拜|月|年)\s*[之以]?后")
+HORIZON_EN = re.compile(
+    r"\b(?:the next day|the following day|(?:(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a few|few|several|some|\d+)\s+)?"
+    r"(?:days?|weeks?|months?|years?)\s+later)\b",
+    re.IGNORECASE,
+)
+
+
+def horizon_problems(paragraph: str) -> list[str]:
+    """Every way of saying how far ahead: the light's card states it, the sheet does not, and the model copied
+    "a month later" from its own instructions for a light that looked three months on (55C 十一)."""
+    return [m.group(0) for m in HORIZON_ZH.finditer(paragraph)] + [m.group(0) for m in HORIZON_EN.finditer(paragraph)]
+
+
 def problems_message(paragraph: str, sheet: str) -> str:
-    """What the rewrite request names; empty when the paragraph passes all seven guards.
+    """What the rewrite request names; empty when the paragraph passes all eight guards.
     With advice words alone it is the sentence the summarizer always sent."""
     parts = []
     if violates(paragraph):
@@ -205,6 +225,9 @@ def problems_message(paragraph: str, sheet: str) -> str:
                      + "). Write no number at all, no percentage.")
     if sentence_problems(paragraph):
         parts.append("Your previous draft had " + sentence_problems(paragraph)[0] + " sentences. Write two sentences, three at most.")
+    if horizon_problems(paragraph):
+        parts.append("Your previous draft said how far ahead (" + ", ".join(horizon_problems(paragraph))
+                     + "). Leave out how far ahead, in any words: the page shows it next to the light.")
     return " ".join(parts)
 
 

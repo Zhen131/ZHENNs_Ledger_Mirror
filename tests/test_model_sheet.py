@@ -183,9 +183,10 @@ READ_AS = {
     },
     "checker": {"supported": True, "reason": "fine"},
 }
-# 55B 第五节 S-8: two sentences, no number — what the moment was read as, then the main light's verdict in its words
-CLEAN_EN = "Your words read as a happy moment, ready to buy. Looking a month later, buys like this one came out worse than your usual."
-CLEAN_ZH = "这句话被读成心情不错、想买入的时刻。看一个月后，像这样的买入比平时差。"
+# 55B 第五节 S-8: two sentences, no number — what the moment was read as, then the main light's verdict in its words;
+# S-14: and no horizon ("Looking a month later," / "看一个月后，" taken out)
+CLEAN_EN = "Your words read as a happy moment, ready to buy. Buys like this one came out worse than your usual."
+CLEAN_ZH = "这句话被读成心情不错、想买入的时刻。像这样的买入比平时差。"
 
 
 def look_51d(monkeypatch, drafts: list[str], language: str = "en"):
@@ -342,8 +343,53 @@ def test_s9_a_month_later_in_words_passes_digits_do_not():
 
 @pytest.mark.parametrize("language, clean", [("en", CLEAN_EN), ("zh-CN", CLEAN_ZH)])
 def test_s9_two_clean_sentences_pass_in_either_language(monkeypatch, language, clean):
-    from ledger_mirror.agents.summarizer import digit_problems, sentence_count
+    from ledger_mirror.agents.summarizer import digit_problems, horizon_problems, sentence_count
 
-    assert digit_problems(clean) == [] and sentence_count(clean) == 2 and ("a month later" in clean.lower() or "一个月后" in clean)
+    assert digit_problems(clean) == [] and sentence_count(clean) == 2 and horizon_problems(clean) == []  # S-14: no horizon either
     result, prompts = look_51d(monkeypatch, [clean], language)
     assert result.source == "model" and result.paragraph == clean and len(prompts) == 1
+
+
+# ---------------------------------------------------------------- 55B S-14: how far ahead, in no words at all
+
+
+HORIZONS_SAID = {
+    "zh-CN": ("第二天", "一周后", "一个月后", "三个月后", "四个月后", "30 天后", "三十天后", "七天后", "90天之后", "几个月后", "半年后"),
+    "en": ("the next day", "The next day", "a week later", "a month later", "A month later", "three months later", "four months later",
+           "days later", "a day later", "a few weeks later"),
+}
+
+
+def test_s14_every_way_of_saying_the_horizon_is_named_and_plain_words_are_not():
+    from ledger_mirror.agents.summarizer import digit_problems, horizon_problems
+
+    for said in (*HORIZONS_SAID["zh-CN"], *HORIZONS_SAID["en"]):
+        assert horizon_problems(f"像这样的买入，{said}，比平时差。") == [said], said
+    for plain in (CLEAN_EN, CLEAN_ZH, "你打算拿几个月，照计划来。", "You plan to hold for months.", "一个月", "日后再说", "每天", "later that day"):
+        assert horizon_problems(plain) == [], plain
+    # what S-9 let through as words, not digits, S-14 stops as a horizon
+    assert digit_problems("看一个月后，四个月后；a month later, four months later") == []
+    assert horizon_problems("看一个月后，四个月后；a month later, four months later") == ["一个月后", "四个月后", "a month later", "four months later"]
+
+
+@pytest.mark.parametrize("language, said, named", [
+    ("zh-CN", "这句话被读成心情不错、想买入的时刻。三个月后，像这样的买入比平时差。", "(三个月后)"),
+    ("en", "Your words read as a happy moment, ready to buy. A month later, buys like this one came out worse than your usual.", "(A month later)"),
+])
+def test_s14_a_horizon_is_asked_back_once_then_the_template(monkeypatch, language, said, named):
+    result, prompts = look_51d(monkeypatch, [said], language)
+    assert result.source == "template" and len(prompts) == 2
+    assert f"Your previous draft said how far ahead {named}. Leave out how far ahead, in any words: the page shows it next to the light." in prompts[1]
+    ending = {"en": "Compared by the 30-day score with all your buys: worse than your usual.", "zh-CN": "按 30 天成绩，和你所有的买入比：比平时差。"}
+    assert result.paragraph.endswith(ending[language])
+
+
+@pytest.mark.parametrize("language, said, clean", [
+    ("zh-CN", "这句话被读成心情不错、想买入的时刻。一个月后，像这样的买入比平时差。", CLEAN_ZH),
+    ("en", "Your words read as a happy moment, ready to buy. The next day, buys like this one came out worse than your usual.", CLEAN_EN),
+])
+def test_s14_two_clean_sentences_pass_and_a_rewrite_without_the_horizon_is_kept(monkeypatch, language, said, clean):
+    result, prompts = look_51d(monkeypatch, [clean], language)
+    assert result.source == "model" and result.paragraph == clean and len(prompts) == 1
+    result, prompts = look_51d(monkeypatch, [said, clean], language)
+    assert result.source == "model" and result.paragraph == clean and len(prompts) == 2 and "said how far ahead" in prompts[1]

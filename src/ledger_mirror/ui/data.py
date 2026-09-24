@@ -632,6 +632,47 @@ def block_of(facts, lights: dict, main: str, language: str = DEFAULT_LANGUAGE, n
     )
 
 
+# ---------------------------------------------------------------- page 3 at every horizon (56B S-1): computed once, a click only picks one
+
+
+@dataclass
+class View:
+    """Page 3 at one horizon: the trades' lights and small tables, the diary's, the similar moments' scores and
+    right or wrong at those days. All five are computed when the look is made; switching never computes."""
+
+    days: int
+    block: Block  # the trades' small tables, with the lights at ``days``
+    journal_block: Block | None = None  # the diary's at ``days``; None without a diary
+    moments: Moments | None = None  # the similar moments scored at ``days``; None without a lookup
+
+    @property
+    def light(self):
+        return self.block.lights[self.block.main]
+
+    @property
+    def journal_light(self):
+        return self.journal_block.lights[self.journal_block.main] if self.journal_block is not None else None
+
+
+def views_of(look, table: pd.DataFrame, journal: pd.DataFrame | None, lookup: MomentLookup | None, language: str = DEFAULT_LANGUAGE) -> dict[int, View]:
+    """One ``View`` per horizon the look table scores (``LOOK_HORIZONS``), with the functions the look itself uses,
+    only called with other days: ``lights_for`` for the trades, ``build_journal`` for the diary, ``similar_moments``
+    for the list and the chart. The same seed every time: the same thought gets the same light at every horizon."""
+    from dataclasses import replace
+
+    from ..journal import build_journal
+    from ..verdict import lights_for
+
+    views = {}
+    for days in LOOK_HORIZONS:
+        block = block_of(look.facts, lights_for(look.facts.matched, table, days), look.main, language)
+        diary = build_journal(look.facts.now, journal, days) if journal is not None else None
+        journal_block = block_of(diary.facts, diary.lights, diary.main, language, diary.neither) if diary is not None else None
+        moments = similar_moments(replace(look, days=days, journal=diary), lookup) if lookup is not None else None
+        views[days] = View(days=days, block=block, journal_block=journal_block, moments=moments)
+    return views
+
+
 @dataclass
 class LookResult:
     fields: NoteFields
@@ -651,6 +692,7 @@ class LookResult:
     said: str | None = None  # the horizon the thought states (it only picks the light's days); None when it states none
     block: Block | None = None  # 55B S-5: the trades' small tables
     journal_block: Block | None = None  # the diary's; None when no diary was given
+    views: dict = field(default_factory=dict)  # 56B S-1: days → ``View`` for every horizon; the light's own is the default
 
 
 @dataclass
@@ -714,4 +756,5 @@ def run_look(
         said=look.said,
         block=block_of(look.facts, look.lights, look.main, language),
         journal_block=block_of(look.journal.facts, look.journal.lights, look.journal.main, language, look.journal.neither) if look.journal is not None else None,
+        views=views_of(look, table, journal, lookup, language),
     )

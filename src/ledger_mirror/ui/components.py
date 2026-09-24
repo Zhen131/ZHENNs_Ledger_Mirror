@@ -326,7 +326,8 @@ def light_card(light, language: str = DEFAULT_LANGUAGE) -> str:
 
 def horizon_table(numbers, days: int, language: str = DEFAULT_LANGUAGE) -> str:
     """55B S-5: one type's small table — a row per horizon (7, 30, 90, and the light's 1 or 120), the light's row
-    marked; a horizon with none due shows 0 and dashes. ``numbers`` is a ``data.KindNumbers``."""
+    marked; a horizon with none due shows 0 and dashes. ``numbers`` is a ``data.KindNumbers``. On a phone the table
+    scrolls sideways inside its card rather than pushing the page wider (56B S-4)."""
     t = translator(language)
     head = "".join(f"<th>{escape(t(f'plain.col.{name}'))}</th>" if name == "days" else f'<th class="lm-num">{escape(t(f"plain.col.{name}"))}</th>'
                    for name in PLAIN_COLUMNS)
@@ -340,7 +341,7 @@ def horizon_table(numbers, days: int, language: str = DEFAULT_LANGUAGE) -> str:
                      + "".join(_score_cell(value, percent(value)) for value in (h.mean, h.worst, h.best)))
         marked = ' class="lm-plain-on"' if row_days == days else ""
         rows.append(f'<tr{marked}><td class="lm-field">{escape(t("plain.row", days=row_days))}</td>{cells}</tr>')
-    return f'<table class="lm-table lm-plain-table"><tr>{head}</tr>{"".join(rows)}</table>'
+    return f'<div class="lm-plain-wrap"><table class="lm-table lm-plain-table"><tr>{head}</tr>{"".join(rows)}</table></div>'
 
 
 def usual_line(light, key: str, language: str = DEFAULT_LANGUAGE) -> str:

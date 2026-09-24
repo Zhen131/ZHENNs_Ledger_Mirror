@@ -208,3 +208,22 @@ def test_the_asset_buttons_wrap_inside_their_column():
     from ledger_mirror.ui.theme import CSS
 
     assert '[class*="st-key-kline_asset_"] [data-testid="stButtonGroup"] > div { flex-wrap: wrap; row-gap: 6px; }' in CSS
+
+
+def test_the_small_tables_scroll_inside_their_card_on_a_phone(monkeypatch):
+    """At 375 wide the seven columns were wider than the card and the page scrolled sideways (56B S-4)."""
+    from ledger_mirror.ui.theme import CSS
+
+    result = look(monkeypatch, {"valence": "positive", "intent": "buy"}, _table_51d())
+    html = components.trades_card(result.block, 30, "zh-CN")
+    assert html.count('<div class="lm-plain-wrap"><table class="lm-table lm-plain-table">') == html.count("<table") == 1
+    assert ".lm-plain-wrap { overflow-x: auto; }" in CSS
+
+
+def test_on_a_phone_the_info_note_opens_across_the_light_card():
+    """At 375 wide the note, centred on the ⓘ at a line's start, began 79 px off the screen (56B S-4)."""
+    from ledger_mirror.ui.theme import CSS
+
+    phone = CSS[CSS.index("@media (max-width: 720px) {\n  .lm-light-card"):]
+    assert ".lm-light-card .lm-how { position: static; }" in phone
+    assert ".lm-light-card .lm-how-tip { left: 12px; right: 12px; top: auto; width: auto; max-width: none; transform: none; align-self: flex-start; margin-top: 32px; }" in phone

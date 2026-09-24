@@ -176,6 +176,14 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-horizon-note {{ font-size: 12.5px; color: {MUTED}; margin: 4px 2px 0 2px; line-height: 1.5; }}
 /* the K-line's asset buttons wrap onto a second line when their column is too narrow, instead of running under the view switch (51D) */
 [class*="st-key-kline_asset_"] [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap; row-gap: 6px; }}
+/* on a phone 55's small tables are wider than their card: they scroll inside it, the page does not */
+.lm-plain-wrap {{ overflow-x: auto; }}
+/* on a phone the light's ⓘ sits at a line's start, and its note, centred on it, ran off the left edge: it opens across the card instead */
+@media (max-width: 720px) {{
+  .lm-light-card {{ position: relative; }}
+  .lm-light-card .lm-how {{ position: static; }}
+  .lm-light-card .lm-how-tip {{ left: 12px; right: 12px; top: auto; width: auto; max-width: none; transform: none; align-self: flex-start; margin-top: 32px; }}
+}}
 
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};

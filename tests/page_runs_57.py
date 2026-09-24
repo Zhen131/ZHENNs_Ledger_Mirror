@@ -117,7 +117,45 @@ def pager() -> list[dict]:
     return steps
 
 
-SCENARIOS = {"crowd_side_by_side": crowd_side_by_side, "pager": pager}
+def checkup_page():
+    from ledger_mirror.ui import pages
+    from tests.page_runs import STAGE
+
+    pages.page_checkup(STAGE["data"], STAGE["language"])
+
+
+def kinds(node) -> list[str]:
+    """The kinds of every element under ``node``, in page order."""
+    found = [getattr(node, "type", "")]
+    for child in getattr(node, "children", {}).values():
+        found += kinds(child)
+    return found
+
+
+def checkup_folds() -> list[dict]:
+    """Page 1 in both languages: the six cards, and the Details' fold — its label, whether it starts open, what is inside."""
+    from streamlit.testing.v1 import AppTest
+
+    seen = []
+    with tempfile.TemporaryDirectory() as folder:
+        page_runs.stage(Path(folder))
+        for language in ("zh-CN", "en"):
+            page_runs.STAGE["language"] = language
+            at = AppTest.from_function(checkup_page, default_timeout=60)
+            at.run()
+            folds = at.get("expander")
+            inside = html_bodies(folds[0]) if folds else []
+            seen.append({
+                "language": language, "exception": [str(e.value) for e in at.exception],
+                "folds": [[fold.label, fold.proto.expanded] for fold in folds],
+                "inside": {"kinds": [k for k in kinds(folds[0]) if k in ("html", "vega_lite_chart")] if folds else [], "html": inside},
+                "cards": sum(body.count('<div class="lm-card lm-metric lm-indicator">') for body in html_bodies(at._tree)),
+                "cards_inside": sum(body.count("lm-indicator") for body in inside),
+            })
+    return seen
+
+
+SCENARIOS = {"crowd_side_by_side": crowd_side_by_side, "pager": pager, "checkup_folds": checkup_folds}
 
 
 def main(argv: list[str]) -> int:

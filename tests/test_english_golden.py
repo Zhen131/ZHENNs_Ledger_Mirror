@@ -59,6 +59,9 @@ CHANGED_ON_PURPOSE_57 = {
     "mirror.quadrants_head": "the mood chart's plain title and subtitle, the ⓘ with the literature's terms (S-3)",
     "mirror.quadrant_labels": "the four groups in plain words, as the chart's axis now names them (S-3)",
     "chart.quadrants": "the tooltip names the group in plain words too (S-3)",
+    "checkup.headline": "the three counts on page 1 labelled in plain words (S-5)",
+    "checkup.indicator_grid": "the six cards: a question, the academic name in small print, a plain reading, the literature behind the ⓘ (S-5)",
+    "checkup.details_head": "the Details folded away, its fold titled for the expert; the subtitle inside, unchanged (S-5)",
 }
 
 
@@ -97,7 +100,7 @@ def render_pages(demo, language: str) -> list[tuple[str, str]]:
     # 4. page 1: the six cards, the Details card
     parts.append(("checkup.indicator_grid", components.indicator_grid(checkup_cards(demo.indicators, language), language)))
     parts.append(("checkup.details_side", components.details_side(details, language)))
-    parts.append(("checkup.details_head", components.card_head_for("checkup.details", language)))
+    parts.append(("checkup.details_head", "\n".join([t("checkup.details.title"), components.details_note(language)])))
 
     # 5. page 2: the three metric cards on top, the two card heads, the toggle
     parts.append(("mirror.headline", components.metric_grid(components.mirror_headline_items(counts, language))))

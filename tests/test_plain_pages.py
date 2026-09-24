@@ -261,3 +261,119 @@ def raw_value(language: str, key: str) -> str:
     from ledger_mirror.i18n import TABLES
 
     return TABLES[language][key]
+
+
+# ---------------------------------------------------------------- S-5: page 1, questions for titles, the literature behind the ⓘ
+
+
+QUESTIONS = {
+    "zh-CN": ["赚了就跑、亏了死扛？", "一个月里买卖得有多勤？", "大涨之后才去买？", "亏了以后，下一笔买得更大？", "卖的时候，专挑最赚或最亏的那个？", "卖掉以后，又买回来了？"],
+    "en": ["Sell winners, hold losers?", "How much do you trade in a month?", "Buying right after a big jump?", "Bigger buys after a loss?",
+           "Selling only your best or worst position?", "Buying back what you sold?"],
+}
+ACADEMIC = {"zh-CN": ("学术名：", ["处置效应", "月换手率", "追高", "亏了之后加码", "排名效应", "回购效应"]),
+            "en": ("In the literature: ", ["disposition effect", "monthly turnover", "chasing", "adding after a loss", "rank effect", "repurchase after a sale"])}
+CARD = re.compile(r'<div class="lm-card lm-metric lm-indicator">(.*?</span></span></span>)</div>')  # a card ends with its ⓘ
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_the_six_cards_ask_a_question_name_the_literature_in_small_print_and_keep_it_behind_the_info(demo, language):
+    from ledger_mirror.ui.data import checkup_cards
+
+    t = lambda key, **values: text(language, key, **values)  # noqa: E731
+    cards = checkup_cards(demo.indicators, language)
+    grid = rendered_sections(demo, language)["checkup.indicator_grid"]
+    pieces = CARD.findall(grid)
+    assert len(pieces) == 6 and [c["question"] for c in cards] == QUESTIONS[language]
+    prefix, names = ACADEMIC[language]
+    for card, piece, name in zip(cards, pieces, names):
+        esc = lambda value: value.replace("&", "&amp;")  # noqa: E731
+        assert piece.startswith(f'<div class="lm-eyebrow">{card["key"]}</div><div class="lm-indicator-question">{card["question"]}</div>'
+                                f'<div class="lm-indicator-academic">{prefix}{name}</div><div class="lm-metric-value')
+        assert f'>{card["reading"]}</div><div class="lm-indicator-plain">{esc(card["plain"])}</div>' in piece
+        assert f'<span>{card["n_line"]}</span>' in piece and str(card["n"]) in card["n_line"]
+        info = piece[piece.index('<span class="lm-info lm-info-left" tabindex="0"'):]
+        rows = re.findall(r'<span class="lm-info-row"><strong>([^<]*)</strong>([^<]*)</span>', info)
+        assert rows == [(t("indicator.info.academic"), name), (t("indicator.info.source"), esc(card["reference"])),
+                        (t("indicator.info.how"), esc(card["subline"])), (t("indicator.info.read"), t(f"indicator.{card['key']}.read"))]
+        assert card["how"] == card["subline"]  # the old line, word for word, now behind the ⓘ
+        status = {"ok": "status.ok", "small sample": "status.small", "not computable": "status.none"}[card["status"]]
+        assert f'<span class="lm-dot lm-dot-' in piece and f"</span>{t(status)}</span>" in piece  # the status dot as before
+    assert " · n = " not in grid  # the statistician's "n = 13 sale days" line is gone; the count is in the foot, in words
+
+
+READING = re.compile(r'<div class="lm-metric-value[^"]*">([^<]*)</div>')
+NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?%?")
+
+
+def values(piece: str) -> set[float]:
+    """Every number in ``piece`` as a value: +0.289 and 0.289 are the same number; 11.1% is 11.1."""
+    return {float(token.rstrip("%")) for token in NUMBER.findall(piece)}
+
+
+def constants(language: str, *prefixes: str) -> set[float]:
+    """The numbers written into the table's sentences themselves (24 hours, top 10%, 90 days, 20 to a page …)."""
+    from ledger_mirror.i18n import TABLES
+
+    return set().union(*(values(re.sub(r"\{[^}]*\}", " ", value)) for key, value in TABLES[language].items() if key.startswith(prefixes)))
+
+
+@pytest.mark.parametrize("name", ["checkup.headline", "checkup.indicator_grid", "mirror.table", "mirror.table.all_fields"])
+def test_r6_every_number_on_the_page_is_the_one_it_was(demo, name):
+    """57B R-6: the same sample, before (the golden file) and after: the big numbers are the same, in the same order;
+    every number that was on the page still is; a number that was not is one written into the new sentences."""
+    then, now = golden_sections()[name], rendered_sections(demo)[name]
+    assert READING.findall(now) == READING.findall(then)
+    assert values(then) <= values(now)
+    assert values(now) - values(then) <= constants("en", "indicator.", "checkup.", "mirror.", "info."), values(now) - values(then)
+    if name == "checkup.indicator_grid":  # the n under each card: "n = 13 sale days" then, "from 13 sale days" now
+        assert [int(n) for n in re.findall(r" · n = (\d+) ", then)] == [int(n) for n in re.findall(r"<span>from (\d+) ", now)]
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_the_plain_readings_are_made_only_of_the_cards_own_numbers(demo, language):
+    from ledger_mirror.ui.data import checkup_cards
+
+    for card in checkup_cards(demo.indicators, language):
+        own = values(card["reading"] + " " + card["subline"])
+        assert values(card["plain"]) <= own | constants(language, f"indicator.{card['key']}.plain"), (card["key"], card["plain"])
+
+
+def test_the_headline_counts_are_labelled_plainly_and_are_the_same_counts(demo):
+    then, now = golden_sections()["checkup.headline"], rendered_sections(demo)["checkup.headline"]
+    labels = re.findall(r'<div class="lm-metric-label">([^<]*)</div>', now)
+    assert labels == ["Trades you decided yourself", "Trades you wrote about", "Months on record"]
+    assert re.findall(r'<div class="lm-metric-label">([^<]*)</div>', then) == ["Decision trades", "Trades with words", "Months covered"]
+    zh = rendered_sections(demo, "zh-CN")["checkup.headline"]
+    assert re.findall(r'<div class="lm-metric-label">([^<]*)</div>', zh) == ["你自己拿主意的交易", "写了话的交易", "记了多少个月"]
+
+
+def test_the_details_are_folded_away_with_the_same_chart_and_counts():
+    for page in run_pages("checkup_folds"):
+        t = lambda key: text(page["language"], key)  # noqa: E731
+        assert not page["exception"], page
+        assert page["folds"] == [[t("checkup.details.title"), False]]  # one fold, closed until opened
+        assert page["inside"]["kinds"] == ["html", "vega_lite_chart", "html"]  # the note, the monthly chart, the table beside it
+        note, side = page["inside"]["html"]
+        assert note == f'<p class="lm-card-sub">{t("checkup.details.sub").replace("&", "&amp;")}</p>'
+        assert t("details.a6.title") in side and t("details.a1.title") in side
+        assert page["cards"] == 6 and page["cards_inside"] == 0  # the six cards stay outside the fold
+
+
+def test_the_details_head_section_is_the_folds_title_and_the_same_subtitle(demo):
+    then, now = golden_sections()["checkup.details_head"], rendered_sections(demo)["checkup.details_head"]
+    old_sub = re.search(r'<p class="lm-card-sub">[^<]*</p>', then).group(0)
+    assert now == f"{text('en', 'checkup.details.title')}\n{old_sub}\n"
+    assert text("zh-CN", "checkup.details.title").startswith("给懂行的人：细节")
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_pages_one_and_two_carry_no_word_of_advice(demo, language):
+    from html import unescape
+
+    from ledger_mirror.agents.summarizer import violates
+
+    for name, body in rendered_sections(demo, language).items():
+        if name.startswith(("checkup.", "mirror.", "chart.")):
+            words = re.sub(r'<td class="lm-words">[^<]*</td>', " ", body)  # the trader's own sentences are theirs, not the program's
+            assert violates(unescape(re.sub(r"<[^>]+>", " ", words))) == [], name

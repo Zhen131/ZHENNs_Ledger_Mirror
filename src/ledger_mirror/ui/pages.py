@@ -36,8 +36,8 @@ def page_checkup(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
     st.html(components.metric_grid(components.checkup_headline_items(counts, language)))
     st.html(components.indicator_grid(checkup_cards(data.indicators, language), language))
     details = checkup_details(data.indicators)
-    with st.container(key="card_details"):
-        st.html(components.card_head_for("checkup.details", language))
+    with st.container(key="card_details"), st.expander(t("checkup.details.title"), expanded=False):  # 57B S-5: folded away, for the expert
+        st.html(components.details_note(language))
         left, right = st.columns([3, 2], gap="large")
         with left:
             st.altair_chart(charts.turnover_line(details["a2_months"], language), use_container_width=True, theme=None)

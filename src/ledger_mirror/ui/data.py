@@ -267,7 +267,8 @@ def _side(value: float | None, n: int, missing: str) -> str:
 
 
 def checkup_cards(indicators: dict[str, Indicator], language: str = DEFAULT_LANGUAGE) -> list[dict]:
-    """One dict per indicator: key, name, reading, subline, n, n_label, reference, status, note.
+    """One dict per indicator: key, name, reading, subline, n, n_label, reference, status, note; and since 57B
+    question, academic, plain, how, read, n_line (the card said plainly).
     Readings are formatted exactly as ``checkup_report`` formats them; the words come from the i18n table."""
     t = translator(language)
     cards: list[dict] = []
@@ -375,7 +376,50 @@ def checkup_cards(indicators: dict[str, Indicator], language: str = DEFAULT_LANG
             "note": a6.note,
         }
     )
+    # 57B S-5: each card also says it plainly — a question for a title, the academic name in small print, a reading
+    # in everyday words made only of the card's own numbers; behind the ⓘ the old subline (how it is worked out)
+    # and how to read it. Nothing new is computed.
+    for card in cards:
+        key = card["key"]
+        card.update(
+            question=t(f"indicator.{key}.question"),
+            academic=t("indicator.academic", name=card["name"]),
+            plain=t("indicator.plain.none") if card["status"] == STATUS_NONE else _plain_reading(key, indicators[key], t),
+            how=card["subline"],
+            read=t(f"indicator.{key}.read"),
+            n_line=t("indicator.n_line", n=card["n"], label=card["n_label"]),
+        )
     return cards
+
+
+def _share(value: float | None) -> str:
+    """A share or a ratio as the card prints it, without the plus sign a share never needs: +0.289 → 0.289."""
+    shown = fmt_value(value)
+    return shown[1:] if shown.startswith("+") else shown
+
+
+def _plain_reading(key: str, indicator: Indicator, t) -> str:
+    """The card's reading in everyday words, from the numbers the card already shows (57B S-5)."""
+    value, details = indicator.value, indicator.details
+    if key == "A1":
+        return t("indicator.A1.plain", pgr=_share(details["pgr"]), plr=_share(details["plr"]))
+    if key == "A2":
+        return t("indicator.A2.plain", value=_share(value["barber_odean"]))
+    if key == "A3":
+        return t("indicator.A3.plain", share=f"{value['share_in_top_10pct']:.1%}", top=fmt_value(value["mean_score_30d_top"]), rest=fmt_value(value["mean_score_30d_rest"]))
+    if key == "A4":
+        def side(share: float | None, n: int) -> str:
+            return t("indicator.A4.side", value=_share(share) if share is not None else t("indicator.not_enough"), n=n)
+
+        return t("indicator.A4.plain", loss=side(value["after_loss"], details["n_after_loss"]), gain=side(value["after_gain"], details["n_after_gain"]))
+    if key == "A5":
+        return t("indicator.A5.plain", share=_share(value["share_extreme"]), baseline=_share(value["baseline"]))
+    any_sale, counts = value["any_sale"], details["any_sale"]
+    return t(
+        "indicator.A6.plain",
+        gain=t("indicator.A6.side", value=_share(any_sale["after_gain"]), n=counts["n_gain"]),
+        loss=t("indicator.A6.side", value=_share(any_sale["after_loss"]), n=counts["n_loss"]),
+    )
 
 
 def checkup_details(indicators: dict[str, Indicator]) -> dict:

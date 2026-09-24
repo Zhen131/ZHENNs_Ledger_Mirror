@@ -143,23 +143,38 @@ def quadrants_head(excluded: int, language: str = DEFAULT_LANGUAGE) -> str:
 
 
 def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
-    """The six check-up cards: eyebrow (name), reading, subline, n, source, status dot and word."""
+    """The six check-up cards (57B S-5): the key; the question for a title; the academic name in small grey
+    print; the reading; the reading in everyday words; how many it rests on, the status dot and word. In the
+    top-right corner an ⓘ: the academic name, the source, how it is worked out (the old subline), how to read it."""
+    t = translator(language)
     parts = []
     for item in cards:
         dot = STATUS_DOT.get(item["status"], "lm-dot-ok")
         small = " lm-small" if len(item["reading"]) > 12 else ""
         note = escape(item.get("note") or "")
         status_word = text(language, STATUS_KEYS.get(item["status"], "status.ok"))
+        info = info_tip(
+            [(t("indicator.info.academic"), item["name"]), (t("indicator.info.source"), item["reference"]),
+             (t("indicator.info.how"), item["how"]), (t("indicator.info.read"), item["read"])],
+            "left", language,
+        )
         parts.append(
-            '<div class="lm-card lm-metric">'
-            f'<div class="lm-eyebrow">{escape(item["key"])} · {escape(item["name"])}</div>'
+            '<div class="lm-card lm-metric lm-indicator">'
+            f'<div class="lm-eyebrow">{escape(item["key"])}</div>'
+            f'<div class="lm-indicator-question">{escape(item["question"])}</div>'
+            f'<div class="lm-indicator-academic">{escape(item["academic"])}</div>'
             f'<div class="lm-metric-value{small}">{escape(item["reading"])}</div>'
-            f'<div class="lm-metric-sub">{escape(item["subline"])} · n = {item["n"]} {escape(item.get("n_label", ""))}</div>'
-            f'<div class="lm-card-foot"><span>{escape(item["reference"])}</span>'
+            f'<div class="lm-indicator-plain">{escape(item["plain"])}</div>'
+            f'<div class="lm-card-foot"><span>{escape(item["n_line"])}</span>'
             f'<span title="{note}"><span class="lm-dot {dot}"></span>{escape(status_word)}</span></div>'
-            "</div>"
+            f"{info}</div>"
         )
     return f'<div class="lm-grid lm-grid-3">{"".join(parts)}</div>'
+
+
+def details_note(language: str = DEFAULT_LANGUAGE) -> str:
+    """Inside page 1's folded Details (57B S-5): what the chart and the table beside it are."""
+    return f'<p class="lm-card-sub">{escape(text(language, "checkup.details.sub"))}</p>'
 
 
 def _fmt(value: float | None, digits: int = 3) -> str:

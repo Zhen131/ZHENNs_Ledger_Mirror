@@ -139,6 +139,18 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-info-row:last-child {{ margin-bottom: 0; }}
 .lm-info-row strong {{ font-weight: 600; color: {MUTED}; margin-right: 6px; }}
 
+/* ---- page 1's six cards said plainly (57B S-5): the question, the academic name, the plain reading; the ⓘ in the corner ---- */
+.lm-indicator {{ position: relative; }}
+.lm-indicator > .lm-info {{ position: absolute; top: 18px; right: 18px; margin: 0; }}
+.lm-indicator-question {{ font-size: 16px; font-weight: 700; color: {INK}; line-height: 1.35; margin: 6px 26px 0 0; }}
+.lm-indicator-academic {{ font-size: 12px; color: {MUTED}; margin-top: 3px; }}
+.lm-indicator-plain {{ font-size: 13px; color: {INK}; line-height: 1.55; margin-top: 8px; }}
+
+/* ---- page 1's Details, folded away in its card (57B S-5): the fold's head reads like a card title ---- */
+.st-key-card_details [data-testid="stExpander"] details {{ border: none; background: transparent; }}
+.st-key-card_details [data-testid="stExpander"] summary {{ padding: 0; }}
+.st-key-card_details [data-testid="stExpander"] summary p {{ font-size: 16px; font-weight: 700; color: {INK}; }}
+
 /* ---- pills and status dots ---- */
 .lm-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }}
 .lm-pill-buy {{ color: {SUCCESS}; background: {SUCCESS_SOFT}; }}

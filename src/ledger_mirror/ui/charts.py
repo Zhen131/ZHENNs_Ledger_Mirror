@@ -3,6 +3,7 @@ Axis titles and tooltip titles come from the i18n table."""
 
 from __future__ import annotations
 
+from .data import quadrant_names  # 57B S-3: the four groups in plain words
 import altair as alt
 import pandas as pd
 
@@ -39,25 +40,28 @@ def turnover_line(months: list[dict], language: str = DEFAULT_LANGUAGE) -> alt.C
 
 
 def quadrant_bars(frame: pd.DataFrame, language: str = DEFAULT_LANGUAGE) -> alt.Chart:
-    """Page 2's chart: mean 30-day score per valence × arousal quadrant; fewer than three trades drawn hollow."""
+    """Page 2's chart: mean 30-day score per group of your mood (valence × arousal), the groups named in plain words
+    (57B S-3), the count as ``117 trades``; fewer than three trades drawn hollow. The tooltip keeps valence · arousal."""
     t = translator(language)
     data = frame.copy()
     data["pct"] = (data["mean_score"] * 100).fillna(0.0)
-    data["count"] = data["n"].map(lambda n: t("chart.quadrants.count", n=n))
-    order = list(data["label"])
+    data["count"] = data["n"].map(lambda n: t("mirror.quadrants.count_one" if n == 1 else "chart.quadrants.count", n=n))
+    data["group"] = quadrant_names(frame, language)
+    order = list(data["group"])
     bars = (
         alt.Chart(data)
         .mark_bar(cornerRadiusEnd=6, strokeWidth=1.5, size=26)
         .encode(
-            y=alt.Y("label:N", sort=order, axis=alt.Axis(title=None, labelLimit=260, labelPadding=8)),
+            y=alt.Y("group:N", sort=order, axis=alt.Axis(title=None, labelLimit=260, labelPadding=8)),
             x=alt.X("pct:Q", axis=alt.Axis(title=t("chart.quadrants.axis"), format="+.0f", tickCount=6)),
             fill=alt.condition(alt.datum.hollow, alt.value("transparent"), alt.value(ACCENT)),
             stroke=alt.value(ACCENT),
-            tooltip=[alt.Tooltip("label:N", title=t("chart.quadrants.quadrant")), alt.Tooltip("n:Q", title=t("chart.quadrants.trades")), alt.Tooltip("pct:Q", title=t("chart.quadrants.axis"), format="+.1f")],
+            tooltip=[alt.Tooltip("group:N", title=t("mirror.quadrants.mood")), alt.Tooltip("label:N", title=t("chart.quadrants.quadrant")),
+                     alt.Tooltip("n:Q", title=t("chart.quadrants.trades")), alt.Tooltip("pct:Q", title=t("chart.quadrants.axis"), format="+.1f")],
         )
     )
     # the count sits just past the end of its bar: to the right of a positive bar, to the left of a negative one
-    text = alt.Chart(data).encode(y=alt.Y("label:N", sort=order), x=alt.X("pct:Q"), text="count:N")
+    text = alt.Chart(data).encode(y=alt.Y("group:N", sort=order), x=alt.X("pct:Q"), text="count:N")
     counts_right = text.transform_filter(alt.datum.pct >= 0).mark_text(align="left", dx=8, color=MUTED, fontSize=12)
     counts_left = text.transform_filter(alt.datum.pct < 0).mark_text(align="right", dx=-8, color=MUTED, fontSize=12)
     zero = alt.Chart(pd.DataFrame({"x": [0.0]})).mark_rule(color=BORDER_STRONG, strokeWidth=1).encode(x="x:Q")

@@ -164,11 +164,13 @@ def test_the_cards_numbers_are_the_same_in_both_languages(demo):
         assert Counter(number.findall(zh)) == Counter(number.findall(en))
 
 
-def test_page_two_with_a_cache_has_the_two_cards_after_the_quadrants():
+def test_page_two_with_a_cache_has_the_two_cards_after_the_quadrants_and_before_the_table():
+    """54B put the two cards last; 57B S-1 moved the table below them. The whole order, not only the last two titles."""
     pages = run_page("crowd_page_two")
     for page in pages:
         assert not page["exception"], page
-        assert page["titles"][-2:] == ([text(page["language"], "crowd.buy.title"), text(page["language"], "crowd.sell.title")])
+        t = lambda key: text(page["language"], key)  # noqa: E731
+        assert page["titles"] == [t("mirror.quadrants.title"), t("crowd.buy.title"), t("crowd.sell.title"), t("mirror.table.title")]
 
 
 # ---------------------------------------------------------------- the words (S-5): both tables, no English in the Chinese pieces

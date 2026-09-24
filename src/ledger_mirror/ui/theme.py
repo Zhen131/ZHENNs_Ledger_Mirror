@@ -115,6 +115,41 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-metric .lm-metric-sub {{ font-size: 12px; color: {MUTED}; margin-top: 6px; }}
 .lm-metric-value.lm-small {{ font-size: 20px; }}
 
+/* ---- page 2's table: the words between the pager's two buttons (57B S-2) ---- */
+.lm-pager-where {{ font-size: 13px; color: {MUTED}; margin: 0; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+
+/* ---- the ⓘ on pages 1 and 2 (57B): a small round mark; resting the mouse on it, or reaching it with the
+   keyboard, opens a box. Plain CSS, no script. The box opens across the element that holds the mark (the card, or
+   the block the card's head is in), under the mark, so it never leaves the card nor, on a phone, the screen ---- */
+.lm-card-title:has(+ .lm-info) {{ display: inline-block; vertical-align: middle; }}
+.lm-card:has(> .lm-info), [data-testid="stHtml"]:has(> .lm-info) {{ position: relative; }}
+.lm-info {{ display: inline-block; vertical-align: middle; box-sizing: border-box; width: 18px; height: 18px; margin-left: 8px;
+  border: 1px solid {BORDER_STRONG}; border-radius: 50%; background: {SURFACE}; color: {MUTED}; text-align: center;
+  font-size: 11px; font-weight: 700; line-height: 16px; cursor: help; outline: none; }}
+.lm-info:hover, .lm-info:focus, .lm-info:focus-within {{ color: {ACCENT_STRONG}; border-color: {ACCENT}; }}
+.lm-info:focus-visible {{ box-shadow: 0 0 0 3px {ACCENT_SOFT}; }}
+.lm-info-box {{ display: none; position: absolute; left: 16px; right: 16px; z-index: 1000; max-width: 560px; margin-top: 8px;
+  box-sizing: border-box; padding: 12px 14px; background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 12px;
+  box-shadow: {SHADOW_SOFT}; color: {INK}; font-size: 12.5px; font-weight: 400; line-height: 1.55; text-align: left;
+  white-space: normal; letter-spacing: normal; text-transform: none; cursor: auto; }}
+.lm-info-box::before {{ content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }}
+.lm-info:hover .lm-info-box, .lm-info:focus .lm-info-box, .lm-info:focus-within .lm-info-box {{ display: block; }}
+.lm-info-row {{ display: block; margin: 0 0 6px 0; }}
+.lm-info-row:last-child {{ margin-bottom: 0; }}
+.lm-info-row strong {{ font-weight: 600; color: {MUTED}; margin-right: 6px; }}
+
+/* ---- page 1's six cards said plainly (57B S-5): the question, the academic name, the plain reading; the ⓘ in the corner ---- */
+.lm-indicator > .lm-info {{ float: right; margin: 0 0 0 8px; }}
+.lm-indicator > .lm-info .lm-info-box {{ top: 46px; margin-top: 0; }}
+.lm-indicator-question {{ font-size: 16px; font-weight: 700; color: {INK}; line-height: 1.35; margin-top: 6px; }}
+.lm-indicator-academic {{ font-size: 12px; color: {MUTED}; margin-top: 3px; }}
+.lm-indicator-plain {{ font-size: 13px; color: {INK}; line-height: 1.55; margin-top: 8px; }}
+
+/* ---- page 1's Details, folded away in its card (57B S-5): the fold's head reads like a card title ---- */
+.st-key-card_details [data-testid="stExpander"] details {{ border: none; background: transparent; }}
+.st-key-card_details [data-testid="stExpander"] summary {{ padding: 0; }}
+.st-key-card_details [data-testid="stExpander"] summary p {{ font-size: 16px; font-weight: 700; color: {INK}; }}
+
 /* ---- pills and status dots ---- */
 .lm-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }}
 .lm-pill-buy {{ color: {SUCCESS}; background: {SUCCESS_SOFT}; }}

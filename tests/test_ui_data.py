@@ -118,7 +118,7 @@ def test_mirror_rows_have_no_forbidden_column_and_one_row_per_trade_with_words(d
     rows = mirror_rows(demo.table, demo.notes)
     assert len(rows) == len(spoken(demo.table)) == 43
     assert not any(word in column for column in rows.columns for word in FORBIDDEN_COLUMN_WORDS)
-    assert list(rows["date"]) == sorted(rows["date"])  # oldest first
+    assert list(rows["date"]) == sorted(rows["date"], reverse=True)  # newest first (57B S-2; oldest first until then)
     assert set(rows["side"]) <= {"Buy", "Sell"} and set(rows["source"]) == {"at the time"}
     assert (rows["what_you_wrote"] != "").all()
     for n in (7, 30, 90):

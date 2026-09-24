@@ -9,6 +9,7 @@ afterwards reruns the page without asking the model again (53B S-0)."""
 
 from __future__ import annotations
 
+from .data import table_page, trade_moments  # 57B S-2: page 2's table, newest first, a page at a time
 import hashlib
 from datetime import datetime, timezone
 from functools import partial
@@ -36,8 +37,8 @@ def page_checkup(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
     st.html(components.metric_grid(components.checkup_headline_items(counts, language)))
     st.html(components.indicator_grid(checkup_cards(data.indicators, language), language))
     details = checkup_details(data.indicators)
-    with st.container(key="card_details"):
-        st.html(components.card_head_for("checkup.details", language))
+    with st.container(key="card_details"), st.expander(t("checkup.details.title"), expanded=False):  # 57B S-5: folded away, for the expert
+        st.html(components.details_note(language))
         left, right = st.columns([3, 2], gap="large")
         with left:
             st.altair_chart(charts.turnover_line(details["a2_months"], language), use_container_width=True, theme=None)
@@ -46,22 +47,60 @@ def page_checkup(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
 
 
 def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
+    """Top to bottom (57B S-1): the three counts; your mood when you wrote and the result 30 days later; the crowd ×
+    your buys and × your sells, side by side (only with the crowd's cache); the table of every trade with words."""
     t = translator(language)
     st.html(components.page_head(t("nav.mirror"), language))
     counts = headline_counts(data)
     st.html(components.metric_grid(components.mirror_headline_items(counts, language)))
+    with st.container(key="card_quadrants"):
+        frame = quadrant_frame(data.table, language=language)
+        st.html(components.quadrants_head(frame.attrs.get("excluded", 0), language))
+        st.altair_chart(charts.quadrant_bars(frame, language), use_container_width=True, theme=None)
+    if data.crowd is not None and data.crowd_trades is not None:  # 54B: only with the crowd's cache; without it there is no crowd on the page
+        for column, kind in zip(st.columns(2, gap="medium"), ("buy", "sell")):  # a narrow window stacks the two
+            rows = crowd_rows(data.table, data.crowd_trades, kind)
+            column.html(components.crowd_card(rows, kind, data.crowd.last, CROWD_HORIZON, language))
     with st.container(key="card_table"):
         st.html(components.card_head_for("mirror.table", language))
         all_fields = st.toggle(t("mirror.toggle"), value=False)
-        st.html(components.mirror_table_html(mirror_rows(data.table, data.notes, all_fields, language), all_fields, language))
-    with st.container(key="card_quadrants"):
-        frame = quadrant_frame(data.table, language=language)
-        st.html(components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0)))
-        st.altair_chart(charts.quadrant_bars(frame, language), use_container_width=True, theme=None)
-    if data.crowd is not None and data.crowd_trades is not None:  # 54B: only with the crowd's cache; without it the page is 53's
-        for kind in ("buy", "sell"):
-            rows = crowd_rows(data.table, data.crowd_trades, kind)
-            st.html(components.crowd_card(rows, kind, data.crowd.last, CROWD_HORIZON, language))
+        rows = mirror_rows(data.table, data.notes, all_fields, language, moments=trade_moments(data.trades))
+        shown, page, pages = table_page(rows, st.session_state.get(TABLE_PAGE_KEY, 1))
+        st.session_state[TABLE_PAGE_KEY] = page
+        st.html(components.mirror_table_html(shown, all_fields, language))
+        if pages > 1:
+            table_pager(page, pages, language)
+
+
+# ---------------------------------------------------------------- page 2: the table's pager (57B S-2)
+
+# The page of the table on screen. A key of the page's state, not a widget's: the eight-field switch, the language
+# switch and a visit to another page all rerun the page, and none of them takes the table back to its first page.
+TABLE_PAGE_KEY = "mirror_table_page"
+TABLE_PICK_KEY = "mirror_table_pick"  # the small box that picks a page directly
+
+
+def _turn(step: int, pages: int) -> None:
+    st.session_state[TABLE_PAGE_KEY] = min(max(st.session_state.get(TABLE_PAGE_KEY, 1) + step, 1), pages)
+
+
+def _pick() -> None:
+    st.session_state[TABLE_PAGE_KEY] = st.session_state[TABLE_PICK_KEY]
+
+
+def table_pager(page: int, pages: int, language: str) -> None:
+    """Under the table: ‹ Previous · Page 3 of 60 · Next › · a box to pick a page. No Previous on the first page,
+    no Next on the last."""
+    t = translator(language)
+    prev_col, where_col, next_col, _, pick_col = st.columns([1.1, 1.5, 1.1, 3.2, 1.3], vertical_alignment="center")
+    prev_col.button(t("mirror.pager.prev"), key="mirror_table_prev", disabled=page <= 1, on_click=_turn, args=(-1, pages))
+    where_col.html(components.pager_where(page, pages, language))
+    next_col.button(t("mirror.pager.next"), key="mirror_table_next", disabled=page >= pages, on_click=_turn, args=(1, pages))
+    st.session_state[TABLE_PICK_KEY] = page  # the box shows the page on screen, however it was reached
+    pick_col.selectbox(
+        t("mirror.pager.jump"), list(range(1, pages + 1)), format_func=lambda n: t("mirror.pager.option", page=n), key=TABLE_PICK_KEY,
+        on_change=_pick, label_visibility="collapsed",
+    )
 
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:

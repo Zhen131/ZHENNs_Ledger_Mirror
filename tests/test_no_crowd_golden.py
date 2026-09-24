@@ -4,9 +4,10 @@ chart's document by SHA-256, every table, button group, tab, expander and chart 
 output; ``tests/golden/no_crowd_7774891.txt`` is that text as the code of ``7774891`` wrote it (unpacked
 with ``git archive``, first on ``PYTHONPATH``), once, never updated. Streamlit runs in a child process.
 
-55B 〇-6: the snapshot is compared section by section (``### name``). A section a later batch changed on
-purpose is listed in that batch's ``CHANGED_ON_PURPOSE_*`` with the reason, and is pinned by a test of its
-own below; every other section is still the golden file's, byte for byte."""
+55B 〇-6 (57B the same): the snapshot is compared section by section (``### name``). A section a later batch
+changed on purpose is listed in that batch's ``CHANGED_ON_PURPOSE_*`` with the reason, and is pinned by a test
+of its own below; every other section is still the golden file's, byte for byte. Merged in 56B 〇-5: 55's way of
+comparing, the three batches' constants, every batch's pinned tests."""
 
 from __future__ import annotations
 
@@ -38,7 +39,12 @@ CHANGED_ON_PURPOSE_56 = (
     "page3.en.first_trade",
     "page3.en.first_diary_entry",
 )
-CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55, *CHANGED_ON_PURPOSE_56)
+# 57B: page 2 in both languages. Pinned by the tests at the end of this file and by tests/test_plain_pages.py.
+CHANGED_ON_PURPOSE_57 = {
+    "page2.zh-CN": "page 2 reordered: the mood chart before the table (S-1); the table newest first, 20 to a page (S-2); plain words (S-3)",
+    "page2.en": "the same page in English, changed with it (57B 〇-8)",
+}
+CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55, *CHANGED_ON_PURPOSE_56, *CHANGED_ON_PURPOSE_57)
 
 
 def sections(text: str) -> dict[str, str]:
@@ -58,6 +64,7 @@ def rendered() -> str:
 def test_without_a_crowd_cache_pages_two_and_three_and_look_are_what_batch_53_left(rendered):
     golden = GOLDEN.read_text(encoding="utf-8")
     now, then = sections(rendered), sections(golden)
+    assert "".join(f"### {name}{body}" for name, body in then.items()) == golden  # the split loses nothing (57B)
     assert list(now) == list(then)
     assert set(CHANGED_ON_PURPOSE) <= set(then)
     for name in then:
@@ -154,3 +161,17 @@ def test_56_the_horizon_buttons_sit_right_under_the_light_at_the_sentences_own_h
     assert body(now[light + 2]) == f'<p class="lm-horizon-note">{t("horizon.limit")}</p>'
     assert f'<p class="lm-card-title">{t("kline.title")}</p>' in now[light + 3][2]  # then the chart, as before
     assert "上面这段话说的是" not in section and "The paragraph above speaks of" not in section  # the sentence's own horizon: no note
+
+
+# ---------------------------------------------------------------- 57B: what the page-2 sections taken out now mean (57B 〇-7)
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_without_a_crowd_cache_page_two_has_no_crowd_and_the_chart_before_the_table(rendered, language):
+    from ledger_mirror.i18n import text
+
+    page = sections(rendered)[f"page2.{language}"]
+    assert "crowd" not in page.lower() and "人群" not in page  # no card, no dot, no word of the crowd
+    titles = re.findall(r'<p class="lm-card-title">([^<]*)</p>', page)
+    assert titles == [text(language, "mirror.quadrants.title"), text(language, "mirror.table.title")]
+    assert page.index("lm-metric-label") < page.index(text(language, "mirror.quadrants.title")) < page.index("chart: ") < page.index(text(language, "mirror.table.title"))

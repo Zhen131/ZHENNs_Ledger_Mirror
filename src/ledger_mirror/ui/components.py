@@ -114,24 +114,69 @@ def card_for(area: str, body: str, language: str = DEFAULT_LANGUAGE, **values: o
     return card(text(language, f"{area}.title"), text(language, f"{area}.sub", **values), body)
 
 
+# ---------------------------------------------------------------- the ⓘ on pages 1 and 2 (57B)
+
+
+def info_tip(rows: list[tuple[str | None, str]], place: str = "title", language: str = DEFAULT_LANGUAGE) -> str:
+    """A small round ⓘ; resting the mouse on it, or reaching it with the keyboard, opens a box of ``rows``: each a
+    name in bold (or None) and its text. Plain CSS (``.lm-info`` in theme.CSS), no script. ``place`` is ``title`` for a
+    mark right after a card's title, ``corner`` for a mark in a card's top-right corner. Either way the box opens
+    across the card that holds the mark, so it never leaves the card, nor the screen on a phone."""
+    items = "".join(
+        '<span class="lm-info-row">' + (f"<strong>{escape(name)}</strong>" if name else "") + f"{escape(value)}</span>" for name, value in rows
+    )
+    return (
+        f'<span class="lm-info lm-info-{place}" tabindex="0" aria-label="{escape(text(language, "info.label"))}">'
+        f'<span class="lm-info-mark" aria-hidden="true">i</span><span class="lm-info-box" role="tooltip">{items}</span></span>'
+    )
+
+
+def card_head_info(title: str, sub: str | None, info: str) -> str:
+    """``card_head`` with an ⓘ right after the title; the title's own element is ``card_head``'s, unchanged."""
+    return f'<p class="lm-card-title">{escape(title)}</p>{info}' + (f'<p class="lm-card-sub">{escape(sub)}</p>' if sub else "")
+
+
+def quadrants_head(excluded: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """The head of page 2's mood chart (57B S-3): the plain title and subtitle, the ⓘ with the literature's terms."""
+    t = translator(language)
+    info = info_tip([(None, t("mirror.quadrants.info"))], "title", language)
+    return card_head_info(t("mirror.quadrants.title"), t("mirror.quadrants.sub", excluded=excluded), info)
+
+
 def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
-    """The six check-up cards: eyebrow (name), reading, subline, n, source, status dot and word."""
+    """The six check-up cards (57B S-5): the key; the question for a title; the academic name in small grey
+    print; the reading; the reading in everyday words; how many it rests on, the status dot and word. First in the
+    card, floated to its top-right corner, an ⓘ: the academic name, the source, how it is worked out (the old
+    subline), how to read it."""
+    t = translator(language)
     parts = []
     for item in cards:
         dot = STATUS_DOT.get(item["status"], "lm-dot-ok")
         small = " lm-small" if len(item["reading"]) > 12 else ""
         note = escape(item.get("note") or "")
         status_word = text(language, STATUS_KEYS.get(item["status"], "status.ok"))
+        info = info_tip(
+            [(t("indicator.info.academic"), item["name"]), (t("indicator.info.source"), item["reference"]),
+             (t("indicator.info.how"), item["how"]), (t("indicator.info.read"), item["read"])],
+            "corner", language,
+        )
         parts.append(
-            '<div class="lm-card lm-metric">'
-            f'<div class="lm-eyebrow">{escape(item["key"])} · {escape(item["name"])}</div>'
+            f'<div class="lm-card lm-metric lm-indicator">{info}'
+            f'<div class="lm-eyebrow">{escape(item["key"])}</div>'
+            f'<div class="lm-indicator-question">{escape(item["question"])}</div>'
+            f'<div class="lm-indicator-academic">{escape(item["academic"])}</div>'
             f'<div class="lm-metric-value{small}">{escape(item["reading"])}</div>'
-            f'<div class="lm-metric-sub">{escape(item["subline"])} · n = {item["n"]} {escape(item.get("n_label", ""))}</div>'
-            f'<div class="lm-card-foot"><span>{escape(item["reference"])}</span>'
+            f'<div class="lm-indicator-plain">{escape(item["plain"])}</div>'
+            f'<div class="lm-card-foot"><span>{escape(item["n_line"])}</span>'
             f'<span title="{note}"><span class="lm-dot {dot}"></span>{escape(status_word)}</span></div>'
             "</div>"
         )
     return f'<div class="lm-grid lm-grid-3">{"".join(parts)}</div>'
+
+
+def details_note(language: str = DEFAULT_LANGUAGE) -> str:
+    """Inside page 1's folded Details (57B S-5): what the chart and the table beside it are."""
+    return f'<p class="lm-card-sub">{escape(text(language, "checkup.details.sub"))}</p>'
 
 
 def _fmt(value: float | None, digits: int = 3) -> str:
@@ -195,6 +240,11 @@ def mirror_table_html(rows: pd.DataFrame, all_fields: bool = False, language: st
     if not body:
         body.append(f'<tr><td colspan="{8 + len(field_columns)}" class="lm-muted">{escape(t("table.empty"))}</td></tr>')
     return f'<div style="overflow-x:auto"><table class="lm-table">{head}{"".join(body)}</table></div>'
+
+
+def pager_where(page: int, pages: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """Between the table's two buttons (57B S-2): ``Page 3 of 60``."""
+    return f'<p class="lm-pager-where">{escape(text(language, "mirror.pager.where", page=page, pages=pages))}</p>'
 
 
 def field_rows_html(rows: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
@@ -590,7 +640,9 @@ def crowd_card(rows: list[dict], kind: str, last, days: int, language: str = DEF
             f"<td class=\"lm-num\">{share}</td>{_score_cell(math.nan if row['mean'] is None else row['mean'], percent(row['mean']))}</tr>"
         )
     table = f'<table class="lm-table lm-crowd-table">{head}{"".join(body)}</table>'
-    return card_for(f"crowd.{kind}", table, language, last=last.isoformat(), days=days)
+    # 57B S-4: a shorter subtitle; where the index comes from and how far the cache goes sit behind the ⓘ
+    info = info_tip([(None, t("mirror.crowd.info", last=last.isoformat()))], "title", language)
+    return f'<div class="lm-card">{card_head_info(t(f"crowd.{kind}.title"), t(f"crowd.{kind}.sub", days=days), info)}<div style="margin-top:14px">{table}</div></div>'
 
 
 def with_crowd(rows: pd.DataFrame, moments: list, index, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:

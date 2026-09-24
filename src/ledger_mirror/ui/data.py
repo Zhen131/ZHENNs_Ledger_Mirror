@@ -267,7 +267,8 @@ def _side(value: float | None, n: int, missing: str) -> str:
 
 
 def checkup_cards(indicators: dict[str, Indicator], language: str = DEFAULT_LANGUAGE) -> list[dict]:
-    """One dict per indicator: key, name, reading, subline, n, n_label, reference, status, note.
+    """One dict per indicator: key, name, reading, subline, n, n_label, reference, status, note; and since 57B
+    question, academic, plain, how, read, n_line (the card said plainly).
     Readings are formatted exactly as ``checkup_report`` formats them; the words come from the i18n table."""
     t = translator(language)
     cards: list[dict] = []
@@ -375,7 +376,50 @@ def checkup_cards(indicators: dict[str, Indicator], language: str = DEFAULT_LANG
             "note": a6.note,
         }
     )
+    # 57B S-5: each card also says it plainly — a question for a title, the academic name in small print, a reading
+    # in everyday words made only of the card's own numbers; behind the ⓘ the old subline (how it is worked out)
+    # and how to read it. Nothing new is computed.
+    for card in cards:
+        key = card["key"]
+        card.update(
+            question=t(f"indicator.{key}.question"),
+            academic=t("indicator.academic", name=card["name"]),
+            plain=t("indicator.plain.none") if card["status"] == STATUS_NONE else _plain_reading(key, indicators[key], t),
+            how=card["subline"],
+            read=t(f"indicator.{key}.read"),
+            n_line=t("indicator.n_line", n=card["n"], label=card["n_label"]),
+        )
     return cards
+
+
+def _share(value: float | None) -> str:
+    """A share or a ratio as the card prints it, without the plus sign a share never needs: +0.289 → 0.289."""
+    shown = fmt_value(value)
+    return shown[1:] if shown.startswith("+") else shown
+
+
+def _plain_reading(key: str, indicator: Indicator, t) -> str:
+    """The card's reading in everyday words, from the numbers the card already shows (57B S-5)."""
+    value, details = indicator.value, indicator.details
+    if key == "A1":
+        return t("indicator.A1.plain", pgr=_share(details["pgr"]), plr=_share(details["plr"]))
+    if key == "A2":
+        return t("indicator.A2.plain", value=_share(value["barber_odean"]))
+    if key == "A3":
+        return t("indicator.A3.plain", share=f"{value['share_in_top_10pct']:.1%}", top=fmt_value(value["mean_score_30d_top"]), rest=fmt_value(value["mean_score_30d_rest"]))
+    if key == "A4":
+        def side(share: float | None, n: int) -> str:
+            return t("indicator.A4.side", value=_share(share) if share is not None else t("indicator.not_enough"), n=n)
+
+        return t("indicator.A4.plain", loss=side(value["after_loss"], details["n_after_loss"]), gain=side(value["after_gain"], details["n_after_gain"]))
+    if key == "A5":
+        return t("indicator.A5.plain", share=_share(value["share_extreme"]), baseline=_share(value["baseline"]))
+    any_sale, counts = value["any_sale"], details["any_sale"]
+    return t(
+        "indicator.A6.plain",
+        gain=t("indicator.A6.side", value=_share(any_sale["after_gain"]), n=counts["n_gain"]),
+        loss=t("indicator.A6.side", value=_share(any_sale["after_loss"]), n=counts["n_loss"]),
+    )
 
 
 def checkup_details(indicators: dict[str, Indicator]) -> dict:
@@ -422,8 +466,19 @@ MIRROR_COLUMNS = ("trade_id", "date", "asset", "type", "side", "source_key", "so
 EXTRA_FIELD_COLUMNS = ("expectation", "horizon", "certainty", "self_control")
 
 
-def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, all_fields: bool = False, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
-    """One row per trade with words, oldest first. No quantity, price or amount column, ever."""
+def trade_moments(trades: pd.DataFrame) -> dict[str, datetime]:
+    """Trade id → the trade's moment (UTC): what ``mirror_rows`` orders the table by."""
+    return dict(zip(trades["trade_id"].astype(str), trades["moment_utc"]))
+
+
+def mirror_rows(
+    table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, all_fields: bool = False, language: str = DEFAULT_LANGUAGE,
+    moments: dict[str, datetime] | None = None,
+) -> pd.DataFrame:
+    """One row per trade with words, newest first (57B S-2): by the trade's moment in ``moments`` (``trade_moments``),
+    the latest on top, trades of the same moment by id, so the order never changes between runs. Without ``moments``
+    the table's own order stands for the moment (``trades_frame`` sorted the trades by it). No quantity, price or
+    amount column, ever."""
     t = translator(language)
     noted = spoken(table)
     rows = []
@@ -457,10 +512,24 @@ def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, al
     for n in SCORE_HORIZONS:
         columns += [f"score_{n}d", f"score_{n}d_text"]
     frame = pd.DataFrame(rows, columns=columns)
-    frame = frame.sort_values("date", kind="stable").reset_index(drop=True)
+    when = [moments[trade_id] for trade_id in frame["trade_id"]] if moments is not None else list(range(len(frame)))
+    order = sorted(range(len(frame)), key=lambda i: frame.at[i, "trade_id"])  # ties by id: sorted by id first, then stably by moment
+    order = sorted(order, key=lambda i: when[i], reverse=True)
+    frame = frame.iloc[order].reset_index(drop=True)
     for column in frame.columns:
         assert not any(word in column for word in FORBIDDEN_COLUMN_WORDS), f"forbidden column {column!r}"
     return frame
+
+
+TABLE_PAGE_SIZE = 20  # rows of page 2's table on screen at a time (57B S-2)
+
+
+def table_page(rows: pd.DataFrame, page: int, size: int = TABLE_PAGE_SIZE) -> tuple[pd.DataFrame, int, int]:
+    """The rows of one page of the table, the page (brought within 1 … pages) and how many pages there are.
+    Every page holds ``size`` rows but the last, which holds the rest; an empty table is one empty page."""
+    pages = max(1, math.ceil(len(rows) / size))
+    page = min(max(int(page), 1), pages)
+    return rows.iloc[(page - 1) * size: page * size], page, pages
 
 
 def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
@@ -482,6 +551,12 @@ def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAU
     )
     frame.attrs["excluded"] = int(excluded)
     return frame
+
+
+def quadrant_names(frame: pd.DataFrame, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """The four groups of ``quadrant_frame`` in plain words (57B S-3), in its order: ``Upbeat and excited``, …
+    The chart's axis shows these; ``label`` (valence · arousal) stays in its tooltip."""
+    return [text(language, f"mirror.quadrants.group.{valence}.{arousal}") for valence, arousal in zip(frame["valence"], frame["arousal"])]
 
 
 # ---------------------------------------------------------------- page 2: the crowd's mood × your trades (54B S-4)

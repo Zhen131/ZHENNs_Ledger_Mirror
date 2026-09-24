@@ -255,10 +255,61 @@ def test_comparison_guard_leaves_the_fixed_words_alone():
 def test_the_new_rules_are_in_both_instructions_and_the_old_ones_stay():
     from ledger_mirror.agents.summarizer import SYSTEM, WRITE_IN
 
-    assert "Keep it to 2–3 sentences." in SYSTEM and "3–5" not in SYSTEM
+    assert "Write two sentences, three at most." in SYSTEM and "3–5" not in SYSTEM and "2–3" not in SYSTEM  # 第五节 S-9
     for rule in ("1. Use only the numbers and words in the fact sheet. Add nothing.", "2. Never tell the trader what to do.",
                  "4. If the fact sheet says there are no similar past moments, say so in one sentence.", "5. End without any closing advice or encouragement."):
         assert rule in SYSTEM
     assert "no opening line and no closing line" in SYSTEM and '"better", "worse", "higher", "lower", "outperform" or "beat"' in SYSTEM
-    for words in ("只写 2～3 句", "用「你」", "不要写开头语", "「程序结束」", "不要用「更好」「更差」"):
+    assert "Write no number at all" in SYSTEM and '"a month later"' in SYSTEM and "never write field names such as valence or arousal" in SYSTEM
+    for words in ("写 2 句，最多 3 句", "用「你」", "不要写开头语", "「程序结束」", "不要用「更好」「更差」", "一个数字都不写", "「一个月后」", "不要写 valence、arousal"):
         assert words in WRITE_IN["zh-CN"]
+    assert "只写 2～3 句" not in WRITE_IN["zh-CN"] and "你写的每个数字都必须是事实单里有的" not in WRITE_IN["zh-CN"]
+
+
+# ---------------------------------------------------------------- 55B 第五节 S-9: no number, three sentences at most (a scripted model)
+
+
+def test_s9_a_count_is_stopped_even_when_the_paragraph_is_otherwise_plain(monkeypatch):
+    result, prompts = look_51d(monkeypatch, ["你平时的买入 376 次中有 376 次正确。像这样的买入比平时差。"], "zh-CN")
+    assert result.source == "template" and len(prompts) == 2
+    assert "Your previous draft wrote numbers (376, 376)." in prompts[1]
+
+
+def test_s9_the_diarys_verdict_said_of_the_trades_is_stopped():
+    """The page's case (56C 十一): the trades' light shows no clear difference, the diary's is better; the paragraph
+    said the buys were better. The sheet now carries the trades' verdict only, so the verdict guard names it."""
+    from ledger_mirror.agents.summarizer import problems_message, verdict_problems
+    from ledger_mirror.schema import NoteFields
+
+    look = build_look(NoteFields.model_validate({"valence": "positive", "intent": "buy"}), _book([RIGHT, WRONG] * 10, [RIGHT, WRONG] * 40))
+    sheet = look.model_sheet()
+    assert look.light.level == "no_difference" and "better than your usual" not in sheet
+    said = "这句话被读成心情不错、想买入的时刻。你的买入比平时好。"
+    assert verdict_problems(said, sheet) == ["比平时好"] and "(比平时好)" in problems_message(said, sheet)
+
+
+def test_s9_four_sentences_are_stopped_three_pass(monkeypatch):
+    from ledger_mirror.agents.summarizer import sentence_count, sentence_problems
+
+    four = "这句话被读成心情不错的时刻。你想买入。看一个月后。像这样的买入比平时差。"
+    assert sentence_count(four) == 4 and sentence_problems(four) == ["4"] and sentence_problems(four[: four.rindex("看")] + "像这样的买入比平时差。") == []
+    result, prompts = look_51d(monkeypatch, [four], "zh-CN")
+    assert result.source == "template" and "Your previous draft had 4 sentences. Write two sentences, three at most." in prompts[1]
+    result, prompts = look_51d(monkeypatch, ["You felt good. You wanted to buy. Buys like this one came out worse than your usual."])
+    assert result.source == "model" and len(prompts) == 1
+
+
+def test_s9_a_month_later_in_words_passes_digits_do_not():
+    from ledger_mirror.agents.summarizer import digit_problems
+
+    assert digit_problems("看一个月后，四个月后；a month later, four months later") == []
+    assert digit_problems("30 天后，３０天，44.5%，四成％") == ["30", "３０", "44.5", "%", "％"]
+
+
+@pytest.mark.parametrize("language, clean", [("en", CLEAN_EN), ("zh-CN", CLEAN_ZH)])
+def test_s9_two_clean_sentences_pass_in_either_language(monkeypatch, language, clean):
+    from ledger_mirror.agents.summarizer import digit_problems, sentence_count
+
+    assert digit_problems(clean) == [] and sentence_count(clean) == 2 and ("a month later" in clean.lower() or "一个月后" in clean)
+    result, prompts = look_51d(monkeypatch, [clean], language)
+    assert result.source == "model" and result.paragraph == clean and len(prompts) == 1

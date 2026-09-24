@@ -246,3 +246,48 @@ def test_when_the_model_passes_the_raw_records_hold_the_three_old_cards_only():
         assert not seen["exception"] and len(seen["folded"]) == 3
         assert [re.search(r'<p class="lm-card-title">([^<]*)</p>', html).group(1) for html in seen["folded"]] == [t("look.fields.title"), t("look.facts.title"), t("journal.title")]
         assert seen["top"][seen["top"].index(f'<p class="lm-model-title">{t("plain.model.title")}</p>') + 1].startswith('<div class="lm-accent-card"><p>You have been here before')
+
+
+# ---------------------------------------------------------------- 55B 第五节 S-12: the light's type has none among the similar ones, the other has
+
+
+ONLY_OTHER = {
+    ("trades", "zh-CN"): "像这样的交易里没有卖出的；下面列的是买入的那 20 笔，只给你看，这次不下结论。",
+    ("trades", "en"): "The similar trades hold no sells; the table below shows the 20 buys among them, for you to see — no verdict this time.",
+    ("journal", "zh-CN"): "像这样的日记里没有偏买的；下面列的是偏卖的那 172 条，只给你看，这次不下结论。",
+    ("journal", "en"): "None of the similar diary entries leans to buying; the table below shows the 172 leaning to selling, for you to see — no verdict this time.",
+}
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_s12_a_sentence_to_sell_whose_similar_trades_are_all_buys_says_so(monkeypatch, language):
+    """The light follows the intent (sell); the similar trades found by valence alone are the twenty positive buys."""
+    result = look(monkeypatch, {"valence": "positive", "intent": "sell"}, _book([WRONG] * 20, [RIGHT] * 60), language, "fine")
+    assert result.light.kind == "sell" and result.light.level == "too_few" and set(result.block.kinds) == {"buy"}
+    card = components.look_result_html(result, language)[0]
+    assert f'<p class="lm-conclusion">{escape(ONLY_OTHER[("trades", language)])}</p>' in card
+    assert text(language, "verdict.level.too_few") in card  # the light itself is as it was
+    assert escape(ONLY_OTHER[("trades", language)]) in components.fallback_card(result, language)
+    table = components.trades_card(result.block, 30, language)
+    assert table.count("lm-plain-table") == 1 and text(language, "plain.count.buy", n=20) in table  # the table below: the buys, unchanged
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_s12_a_diary_leaning_to_buy_with_only_selling_entries_says_so(language):
+    from ledger_mirror.look import HorizonFacts
+    from ledger_mirror.ui.data import Block, KindNumbers
+
+    lights = {"buy": Light(kind="buy", days=30, level="too_few", group_due=0, group_right=0, usual=Usual(due=692, right=299, mean=-0.022)),
+              "sell": Light(kind="sell", days=30, level="worse", group_due=167, group_right=50, usual=Usual(due=417, right=242, mean=0.027))}
+    block = Block(matched=206, dates=[], fields="", min_group=3, main="buy", neither=34, lights=lights,
+                  kinds={"sell": KindNumbers("sell", 172, 1, {30: HorizonFacts(due=167, right=50, mean=-0.075, worst=-0.6, best=0.404)})})
+    card = components.journal_card(block, 30, language)
+    assert f'<p class="lm-conclusion">{escape(ONLY_OTHER[("journal", language)])}</p>' in card
+    assert text(language, "verdict.level.too_few") in card and "167" in card  # the diary's light and the selling table, unchanged
+
+
+def test_s12_the_sentence_stays_as_it_was_when_the_lights_type_is_there(monkeypatch):
+    result = look(monkeypatch, {"valence": "positive", "intent": "buy"}, _table_51d(), "zh-CN", "fine")
+    assert components.conclusion_for(result.light, result.block, "look", "zh-CN") == components.conclusion(result.light, "look", "zh-CN")
+    few = look(monkeypatch, {"valence": "positive", "intent": "sell"}, _book([WRONG] * 2, [RIGHT] * 60), "zh-CN", "fine")
+    assert few.block.kinds == {} and components.conclusion_for(few.light, few.block, "look", "zh-CN") == "像这样的卖出，满 30 天的只有 0 笔，太少，不下结论。"

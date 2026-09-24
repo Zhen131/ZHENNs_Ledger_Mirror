@@ -138,7 +138,7 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
     if view is None:
         days = default
     elif days != default:
-        light = components.light_card(view.light, language)  # the picked horizon's light; the default one is the piece as it was
+        light = components.light_card(view.light, language, view.block)  # the picked horizon's light; the default one is the piece as it was
     st.html(components.reading_html(result, language))
     if light is not None and data.crowd is not None:  # the crowd's mood by the main light (54B); without a cache, the page is 53's
         light_col, crowd_col = st.columns([5, 1.6], vertical_alignment="center")

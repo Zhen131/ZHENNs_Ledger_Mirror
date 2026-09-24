@@ -286,7 +286,7 @@ def look_result_html(result, language: str = DEFAULT_LANGUAGE) -> list[str]:
     ``LookResult``. The fields, facts, diary and paragraph cards are the same HTML as before 55."""
     pieces = []
     if result.light is not None:
-        pieces.append(light_card(result.light, language))
+        pieces.append(light_card(result.light, language, result.block))
     pieces.append(card_for("look.fields", field_rows_html(result.field_rows, language), language))
     pieces.append(card_for("look.facts", facts_html(result.fact_lines), language))
     if result.journal_lines is not None:
@@ -356,6 +356,27 @@ def conclusion(light, area: str = "look", language: str = DEFAULT_LANGUAGE) -> s
              usual_due=usual.due, usual_right=usual.right, usual_share=_share_of(usual.right, usual.due))
 
 
+def only_the_other_kind(block) -> str | None:
+    """The other type, when the similar ones hold none of the main light's type and some of the other (55B 第五节
+    S-12): the light follows the sentence's intent, the table below shows only what is there. None otherwise."""
+    if block is None or not block.kinds or block.main in block.kinds:
+        return None
+    return next(iter(block.kinds))
+
+
+def conclusion_for(light, block, area: str = "look", language: str = DEFAULT_LANGUAGE) -> str:
+    """``conclusion``; but when the similar ones hold none of the light's type, only the other, one sentence that says
+    so and why there is no verdict — instead of "only 0 like this one" over a table of the other type. The light
+    and the numbers are untouched."""
+    other = only_the_other_kind(block)
+    if other is None:
+        return conclusion(light, area, language)
+    t = translator(language)
+    if area == "journal":
+        return t("plain.only_other.journal", main=t(f"plain.lean.{light.kind}"), other=t(f"plain.lean.{other}"), n=block.kinds[other].n)
+    return t("plain.only_other.trades", main=t(f"verdict.kind.{light.kind}"), other=t(f"verdict.kind.{other}"), n=block.kinds[other].n)
+
+
 def how_judged(kind: str, language: str = DEFAULT_LANGUAGE) -> str:
     """55B S-4: the small ⓘ by the main light; since the 9-24 patch (第五节 S-10) the very mark of pages 1 and 2
     (``info_tip``): its box opens across the light's card, on hover or keyboard focus, in CSS alone."""
@@ -365,11 +386,12 @@ def how_judged(kind: str, language: str = DEFAULT_LANGUAGE) -> str:
     return info_tip([(None, t("plain.how.text", kind=t(f"verdict.kind.{kind}"), draws=DRAWS, tail=f"{TAIL * 100:g}%"))], "title", language)
 
 
-def light_card(light, language: str = DEFAULT_LANGUAGE) -> str:
-    """The main light's card: the badge, the ⓘ beside it, the program's sentence under it."""
+def light_card(light, language: str = DEFAULT_LANGUAGE, block=None) -> str:
+    """The main light's card: the badge, the ⓘ beside it, the program's sentence under it. ``block`` (the trades'
+    ``data.Block``) lets the sentence say so when the similar trades hold none of the light's type (第五节 S-12)."""
     return (
         f'<div class="lm-card lm-light-card">{light_badge(light.level, light.kind, light.days, "look", language)}{how_judged(light.kind, language)}'
-        f'<p class="lm-conclusion">{escape(conclusion(light, "look", language))}</p></div>'
+        f'<p class="lm-conclusion">{escape(conclusion_for(light, block, "look", language))}</p></div>'
     )
 
 
@@ -453,7 +475,7 @@ def trades_card(block, days: int, language: str = DEFAULT_LANGUAGE) -> str:
 def journal_card(block, days: int, language: str = DEFAULT_LANGUAGE) -> str:
     """55B S-5: the diary's small tables, titled as before, with its own light and the program's sentence over them."""
     light = block.lights[block.main]
-    head = light_badge(light.level, light.kind, light.days, "journal", language) + f'<p class="lm-conclusion">{escape(conclusion(light, "journal", language))}</p>'
+    head = light_badge(light.level, light.kind, light.days, "journal", language) + f'<p class="lm-conclusion">{escape(conclusion_for(light, block, "journal", language))}</p>'
     return card(text(language, "journal.title"), text(language, "journal.sub"), head + block_body(block, days, "journal", language))
 
 
@@ -467,9 +489,9 @@ def fallback_card(result, language: str = DEFAULT_LANGUAGE) -> str:
     sentences — the trades', then the diary's — instead of the long template (which stays in the folded records)."""
     sentences = [text(language, "plain.model.fallback")]
     if result.light is not None:
-        sentences.append(conclusion(result.light, "look", language))
+        sentences.append(conclusion_for(result.light, result.block, "look", language))
     if result.journal_light is not None:
-        sentences.append(conclusion(result.journal_light, "journal", language))
+        sentences.append(conclusion_for(result.journal_light, result.journal_block, "journal", language))
     return accent_card("\n\n".join(sentences), result.disclaimer, look_byline(result.source, result.seconds, language))
 
 

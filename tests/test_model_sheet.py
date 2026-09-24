@@ -275,10 +275,29 @@ def test_the_new_rules_are_in_both_instructions_and_the_old_ones_stay():
                  "4. If the fact sheet says there are no similar past moments, say so in one sentence.", "5. End without any closing advice or encouragement."):
         assert rule in SYSTEM
     assert "no opening line and no closing line" in SYSTEM and '"better", "worse", "higher", "lower", "outperform" or "beat"' in SYSTEM
-    assert "Write no number at all" in SYSTEM and '"a month later"' in SYSTEM and "never write field names such as valence or arousal" in SYSTEM
-    for words in ("写 2 句，最多 3 句", "用「你」", "不要写开头语", "「程序结束」", "不要用「更好」「更差」", "一个数字都不写", "「一个月后」", "不要写 valence、arousal"):
+    assert "Write no number at all" in SYSTEM and "Do not say how far ahead the light looks, in any words" in SYSTEM and '"a month later"' not in SYSTEM  # S-14
+    assert "never write field names such as valence or arousal" in SYSTEM
+    for words in ("写 2 句，最多 3 句", "用「你」", "不要写开头语", "「程序结束」", "不要用「更好」「更差」", "一个数字都不写", "不要提灯看多久以后", "不要写 valence、arousal"):
         assert words in WRITE_IN["zh-CN"]
+    assert "「一个月后」" not in WRITE_IN["zh-CN"]  # S-14
     assert "只写 2～3 句" not in WRITE_IN["zh-CN"] and "你写的每个数字都必须是事实单里有的" not in WRITE_IN["zh-CN"]
+
+
+def test_s14_no_example_word_is_left_in_what_the_model_reads():
+    """55B S-14: the model copied the examples into its first sentence ("觉得会涨" with no expectation, "凭感觉" for a plan,
+    "一个月后" for three months, "股票" for a coin). No example word is left in the instructions, the Chinese line or the
+    rewrite requests; instead: only the fields the sheet lists, nothing of the others, no horizon, coins not stocks."""
+    from ledger_mirror.agents.summarizer import SYSTEM, WRITE_IN, problems_message
+
+    rewrites = problems_message("你平时的买入 376 次中有 376 次正确。一。二。三。", "Verdict for buys: worse than your usual.")
+    assert "wrote numbers (376, 376)" in rewrites and "had 4 sentences" in rewrites
+    examples = ("心里慌", "凭感觉", "觉得会涨", "uneasy", "hunch", "expecting a rise", "for example", "比如", "例如", *WHEN.values(), *WHEN_ZH.values())
+    for said in (SYSTEM, WRITE_IN["zh-CN"], rewrites):
+        assert [words for words in examples if words in said.lower()] == []
+    assert "say only the fields the fact sheet lists" in SYSTEM and "a field the fact sheet does not list, do not mention at all" in SYSTEM
+    assert "These are crypto coins: never call them stocks or shares." in SYSTEM
+    for words in ("只说事实单第一行写到的那几格", "事实单里没写到的格子，一个字都不要提", "不要说「股票」", "不要提灯看多久以后的价格，用什么说法都不要提"):
+        assert words in WRITE_IN["zh-CN"]
 
 
 # ---------------------------------------------------------------- 55B 第五节 S-9: no number, three sentences at most (a scripted model)

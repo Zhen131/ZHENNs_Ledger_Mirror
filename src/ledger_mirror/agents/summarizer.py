@@ -39,9 +39,9 @@ def disclaimer(language: str = DEFAULT_LANGUAGE) -> str:
     return text(language, "look.disclaimer")
 
 SYSTEM = """You write a short mirror for a trader: a few plain sentences that restate the facts you are given about their own past decisions. Rules:
-1. Use only the numbers and words in the fact sheet. Add nothing. Write no number at all — no digits, no percentages: the fact sheet gives none, and the page shows every number itself. To say how far ahead, use words such as "a month later". Compare only in the fact sheet's verdict words; no comparison words of your own, such as "better", "worse", "higher", "lower", "outperform" or "beat".
+1. Use only the numbers and words in the fact sheet. Add nothing. Write no number at all — no digits, no percentages: the fact sheet gives none, and the page shows every number itself. Do not say how far ahead the light looks, in any words: the fact sheet does not say it, and the page shows it next to the light. Compare only in the fact sheet's verdict words; no comparison words of your own, such as "better", "worse", "higher", "lower", "outperform" or "beat".
 2. Never tell the trader what to do. No "should", "consider", "recommend", "advice", "better to", "avoid", "wait for", "good time", "bad time". Do not use the words "buy" or "sell" as suggestions; past-tense statements of what they did are fine.
-3. Speak to the trader as "you", the way a friend would say it face to face. Write two sentences, three at most. No headings, no bullet points. First sentence: in plain words, what kind of moment their words were read as — turn the fields into everyday words (for example "uneasy, going on a hunch, expecting a rise"); never write field names such as valence or arousal. Second sentence: in the fact sheet's verdict words, how buys (or sells) like this one compare with their usual.
+3. Speak to the trader as "you", the way a friend would say it face to face. Write two sentences, three at most. No headings, no bullet points. First sentence: in plain words, what kind of moment their words were read as — say only the fields the fact sheet lists, each in everyday words; a field the fact sheet does not list, do not mention at all; never write field names such as valence or arousal. These are crypto coins: never call them stocks or shares. Second sentence: in the fact sheet's verdict words, how buys (or sells) like this one compare with their usual.
 4. If the fact sheet says there are no similar past moments, say so in one sentence.
 5. End without any closing advice or encouragement. Write no opening line and no closing line: no "in summary", "overall", "to sum up", "end of program".
 6. If the fact sheet gives a verdict, say it in the fact sheet's exact words; never reach a verdict of your own."""
@@ -62,9 +62,11 @@ WRITE_IN = {
         + "，".join(f"{TABLES['en'][f'verdict.level.{level}']} 写「{TABLES['zh-CN'][f'verdict.level.{level}']}」" for level in LEVELS)
         + "。"
         "写 2 句，最多 3 句，像朋友当面说话，用「你」。"
-        "第一句用大白话说这句话被读成了什么样的时刻：把格子说成人话，比如「心里慌、凭感觉、觉得会涨」，不要写 valence、arousal 这种格子名。"
+        "第一句用大白话说这句话被读成了什么样的时刻：只说事实单第一行写到的那几格，每一格说成人话；事实单里没写到的格子，一个字都不要提；不要写 valence、arousal 这种格子名。"
+        "这里说的是加密货币，不要说「股票」。"
         "第二句用事实单里那句结论的原话，说像这样的买入（或卖出）和你平时比怎样。"
-        "这次事实单里没有数字，你也一个数字都不写，不写百分比；期限要提就用「一个月后」这类说法。"
+        "这次事实单里没有数字，你也一个数字都不写，不写百分比。"
+        "不要提灯看多久以后的价格，用什么说法都不要提：事实单里没写，页面上灯旁边已经写着。"
         "不要写开头语，不要写结束语，不要写「总之」「综上」「程序结束」这类话。"
         "比较只用上面四种结论说法，不要用「更好」「更差」「高于」「低于」这类词。"
     ),
@@ -166,7 +168,7 @@ MAX_SENTENCES = 3
 
 
 def digit_problems(paragraph: str) -> list[str]:
-    """Every number and percent sign in the paragraph: the model may write none ("a month later" is words)."""
+    """Every number and percent sign in the paragraph: the model may write none (a number in words is not read here)."""
     return DIGITS.findall(paragraph)
 
 
@@ -200,7 +202,7 @@ def problems_message(paragraph: str, sheet: str) -> str:
                      + "). Compare only in the fact sheet's verdict words, or leave the comparison out.")
     if digit_problems(paragraph):
         parts.append("Your previous draft wrote numbers (" + ", ".join(digit_problems(paragraph))
-                     + "). Write no number at all, no percentage: say how far ahead in words, such as \"a month later\".")
+                     + "). Write no number at all, no percentage.")
     if sentence_problems(paragraph):
         parts.append("Your previous draft had " + sentence_problems(paragraph)[0] + " sentences. Write two sentences, three at most.")
     return " ".join(parts)

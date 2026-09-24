@@ -259,6 +259,32 @@ def look_byline(source: str, seconds: float, language: str = DEFAULT_LANGUAGE) -
     return t("look.byline", source=t(f"look.source.{source}"), seconds=f"{seconds:.0f}")
 
 
+# ---------------------------------------------------------------- page 3 said plainly (55B S-3 to S-6)
+
+
+def reading_html(result, language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-3, under the input: what the mirror read the sentence as, one tag per field it states. The fields the
+    similar trades were found by are solid; the ones stated but left out to find any are dashed, with why; the
+    horizon stands apart, since it only picks how far ahead the light looks. Fields not stated are not shown."""
+    t = translator(language)
+
+    def tag(name: str, value: str, klass: str) -> str:
+        return f'<span class="lm-tag {klass}">{escape(field_label(language, name))}{escape(t("plain.read.sep"))}{escape(value_label(language, name, value))}</span>'
+
+    parts = [f'<span class="lm-read-title">{escape(t("plain.read.title"))}</span>']
+    if not result.stated and result.said is None:
+        parts.append(f'<span class="lm-read-note">{escape(t("facts.now_nothing"))}</span>')
+    parts += [tag(name, value, "lm-tag-used") for name, value in result.stated.items() if name in result.matched_on]
+    left = [tag(name, value, "lm-tag-left") for name, value in result.stated.items() if name not in result.matched_on]
+    if left:
+        note = t("plain.read.relaxed") if result.matched_on else t("plain.read.unmatched")
+        parts.append(f'<span class="lm-read-group">{"".join(left)}<span class="lm-read-note">{escape(note)}</span></span>')
+    if result.said is not None:
+        parts.append(f'<span class="lm-read-group lm-read-horizon">{tag("horizon", result.said, "lm-tag-horizon")}'
+                     f'<span class="lm-read-note">{escape(t("plain.read.horizon"))}</span></span>')
+    return f'<div class="lm-read">{"".join(parts)}</div>'
+
+
 def hint(language: str = DEFAULT_LANGUAGE) -> str:
     return f'<div class="lm-hint">{escape(text(language, "look.hint"))}</div>'
 

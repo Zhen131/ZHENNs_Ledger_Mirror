@@ -142,6 +142,17 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-kline-focus strong {{ font-weight: 600; font-variant-numeric: tabular-nums; }}
 .lm-kline-focus span {{ display: block; color: {MUTED}; }}
 
+/* ---- page 3 said plainly (55B): what the sentence was read as, the ⓘ and the sentence under the light, the small tables ---- */
+.lm-read {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 0 0; }}
+.lm-read-title {{ font-size: 13px; color: {MUTED}; margin-right: 2px; }}
+.lm-read-group {{ display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
+.lm-read-horizon {{ margin-left: 6px; padding-left: 14px; border-left: 1px solid {BORDER_STRONG}; }}
+.lm-read-note {{ font-size: 12px; color: {MUTED}; }}
+.lm-tag {{ display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; }}
+.lm-tag-used {{ background: {ACCENT_SOFT}; color: {ACCENT_STRONG}; border: 1px solid {ACCENT}; }}
+.lm-tag-left {{ background: transparent; color: {MUTED}; border: 1px dashed {BORDER_STRONG}; font-weight: 500; }}
+.lm-tag-horizon {{ background: {SURFACE}; color: {INK}; border: 1px solid {BORDER_STRONG}; }}
+
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};
   border: 1px solid {BORDER}; border-radius: 999px; padding: 6px 14px; white-space: nowrap; }}

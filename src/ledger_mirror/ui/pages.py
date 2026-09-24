@@ -64,8 +64,9 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
 
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:
-    """Top to bottom (53B): the input; the main light; the K-line chart; the similar moments' list; the facts,
-    the diary's card and the paragraph; the fields, folded away. Each result card is the same HTML as before."""
+    """Top to bottom (53B): the input; what the sentence was read as (55B); the main light; the K-line chart; the
+    similar moments' list; the facts, the diary's card and the paragraph; the fields, folded away. Each result card
+    is the same HTML as before."""
     t = translator(language)
     st.html(components.page_head(t("nav.look"), language))
     with st.container(key="card_look"):
@@ -88,6 +89,7 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
     pieces = components.look_result_html(result, language)  # the main light, fields, facts, the diary (if given), the paragraph
     light = pieces.pop(0) if result.light is not None else None
     fields, rest = pieces[0], pieces[1:]
+    st.html(components.reading_html(result, language))
     if light is not None and data.crowd is not None:  # the crowd's mood by the main light (54B); without a cache, the page is 53's
         light_col, crowd_col = st.columns([5, 1.6], vertical_alignment="center")
         light_col.html(light)

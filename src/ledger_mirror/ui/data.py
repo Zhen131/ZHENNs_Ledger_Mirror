@@ -597,6 +597,9 @@ class LookResult:
     light: object | None = None  # ``verdict.Light``: the main light (level, kind, days)
     journal_light: object | None = None  # the diary's main light; None when no diary was given
     moments: Moments | None = None  # the similar moments' rows (53B S-0); None when ``run_look`` was given no lookup
+    stated: dict[str, str] = field(default_factory=dict)  # 55B S-3: the fields the thought states that similar ones are looked for by
+    matched_on: list[str] = field(default_factory=list)  # the ones the similar trades were found by; the others were left out to find any
+    said: str | None = None  # the horizon the thought states (it only picks the light's days); None when it states none
 
 
 @dataclass
@@ -655,4 +658,7 @@ def run_look(
         light=look.light,
         journal_light=look.journal.light if look.journal is not None else None,
         moments=similar_moments(look, lookup) if lookup is not None else None,
+        stated=dict(look.facts.stated),
+        matched_on=list(look.facts.matched_on),
+        said=look.said,
     )

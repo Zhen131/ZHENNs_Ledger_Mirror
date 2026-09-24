@@ -311,6 +311,12 @@ EN: dict[str, str] = {
     "sheet.horizon_none": "  {days}-day scores: none is due yet.",
     "sheet.journal_horizon": "  Had you acted on them, the {days}-day scores: {due} due, {right} turned out right ({share}), mean score {mean}.",
     "sheet.journal_horizon_none": "  Had you acted on them, the {days}-day scores: none is due yet.",
+    # ---- page 3 said plainly (55B S-3 to S-6): what the sentence was read as, the sentence under the light, the small tables
+    "plain.read.title": "The mirror read your sentence as",
+    "plain.read.sep": ": ",
+    "plain.read.relaxed": "left out to find enough similar moments",
+    "plain.read.unmatched": "nothing in your records matches these",
+    "plain.read.horizon": "only decides how far ahead the light looks",
     # ---- the diary (52B S-4): entries written without an order, their own block after the light
     "journal.none": "Diary entries written without an order that read like this: none.",
     "journal.few": "Diary entries written without an order that read like this: {n} (matched on {fields}), on {dates}. Fewer than {min_group}: too few to average, so no scores are given.",
@@ -603,6 +609,12 @@ ZH: dict[str, str] = {
     "sheet.horizon_none": "  {days} 天后：还没有一笔到期。",
     "sheet.journal_horizon": "  如果照着做了，{days} 天后：{due} 条到期，{right} 条对了（{share}），平均成绩 {mean}。",
     "sheet.journal_horizon_none": "  如果照着做了，{days} 天后：还没有一条到期。",
+    # ---- page 3 said plainly (55B S-3 to S-6)
+    "plain.read.title": "镜子把你这句话读成了",
+    "plain.read.sep": "：",
+    "plain.read.relaxed": "为了凑够次数，这几格没用上",
+    "plain.read.unmatched": "你的记录里没有一笔对得上这几格",
+    "plain.read.horizon": "只决定灯看几天，不参与找相似",
     # ---- the diary (52B S-4)
     "journal.none": "只写没下单的日记里，像这样的：没有。",
     "journal.few": "只写没下单的日记里，像这样的有 {n} 条（按 {fields} 匹配），日期 {dates}。不足 {min_group} 条：太少，不算平均，所以不给成绩。",

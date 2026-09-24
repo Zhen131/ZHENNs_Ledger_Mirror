@@ -236,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         look = build_look(run.fields, table, diary)
         print("Fields:", run.fields.model_dump_json(exclude={"evidence", "summary_en"}))
         print("\nFact sheet:\n" + look.sheet())
-        paragraph, source = Summarizer(model).run(look.sheet(), look_template(look))
+        paragraph, source = Summarizer(model).run(look.model_sheet(), look_template(look))  # the model reads the light's horizon only (55B S-1)
         print(f"\nMirror ({source}):\n{paragraph}")
         light = look.light
         print(f"\nLight ({look.main}, {look.days}-day scores): {text('en', f'verdict.level.{light.level}')} "

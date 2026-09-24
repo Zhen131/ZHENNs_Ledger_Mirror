@@ -206,6 +206,10 @@ class Look:
     def sheet(self) -> str:
         return "\n".join(self.lines(DEFAULT_LANGUAGE))
 
+    def model_sheet(self) -> str:
+        """What the model reads and what its paragraph is checked against (55B S-1): ``model_lines`` in English."""
+        return "\n".join(model_lines(self, DEFAULT_LANGUAGE))
+
 
 def _horizon_facts(scores: pd.Series) -> HorizonFacts | None:
     due = scores.dropna()
@@ -279,3 +283,50 @@ def verdict_sentence(look: Look, language: str = DEFAULT_LANGUAGE) -> str:
 def look_template(look: Look, language: str = DEFAULT_LANGUAGE) -> str:
     """The model-free paragraph: ``template_summary`` exactly as before, then the main light's sentence."""
     return template_summary(look.facts, language) + text(language, "punct.sentence") + verdict_sentence(look, language)
+
+
+# ---------------------------------------------------------------- what the model reads (55B S-1): only the light's horizon
+
+
+def _model_block(facts: Facts, days: int, area: str, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """The similar ones as the model reads them: what they were found by, how many of each type, and per type
+    only the light's horizon — due, right, mean. No other horizon, no worst or best, no too-recent line.
+    ``area`` picks the trades' keys (``facts``) or the diary's (``journal``)."""
+    t = translator(language)
+    if facts.matched.empty:
+        return [t(f"{area}.none")]
+    fields = _pairs(facts, facts.matched_on, language)
+    if len(facts.matched) < facts.min_group:
+        return [t(f"{area}.few", n=len(facts.matched), fields=fields, dates=t("punct.list").join(facts.dates()), min_group=facts.min_group)]
+    prefix = "sheet.journal_horizon" if area == "journal" else "sheet.horizon"
+    column = f"score_{days}d"
+    lines = [t(f"{area}.many", n=len(facts.matched), fields=fields)]
+    for kind in KINDS:
+        type_facts = facts.by_type.get(kind)
+        if type_facts is None:
+            continue
+        lines.append(t(f"{area}.of_those.{kind}", n=type_facts.n))
+        h = _horizon_facts(facts.matched.loc[facts.matched["type"] == kind, column]) if column in facts.matched else None
+        if h is None:
+            lines.append(t(f"{prefix}_none", days=days))
+        else:
+            lines.append(t(prefix, days=days, due=h.due, right=h.right, mean=_pct(h.mean)))
+    return lines
+
+
+def model_lines(look: Look, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """The sheet the model reads, worded in ``language``: the thought in fields; the similar trades at the light's
+    horizon only; per type shown your usual and the verdict; then the diary's block the same way when there is one."""
+    t = translator(language)
+    facts = look.facts
+    lines = [t("facts.now", fields=_pairs(facts, facts.stated, language) or t("facts.now_nothing"))]
+    lines += _model_block(facts, look.days, "facts", language)
+    for kind in look.shown():
+        lines += light_lines(look.lights[kind], t(f"verdict.kind.{kind}"), "verdict", language)
+    if look.journal is not None:
+        diary = look.journal
+        lines += _model_block(diary.facts, look.days, "journal", language)
+        for kind in diary.shown():
+            lines += light_lines(diary.lights[kind], t(f"journal.kind.{kind}"), "journal", language)
+    return lines
+

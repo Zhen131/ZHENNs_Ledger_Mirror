@@ -636,7 +636,7 @@ def run_look(
     try:
         run = ExtractionPipeline(model).run(thought)
         look = build_look(run.fields, table, journal)  # the sheet the model reads is English whatever the interface language
-        paragraph, source = Summarizer(model).run(look.sheet(), look_template(look, language), language)
+        paragraph, source = Summarizer(model).run(look.model_sheet(), look_template(look, language), language)  # 55B S-1
     except (ConnectionError, httpx.HTTPError, ollama.ResponseError) as error:
         return LookError(text(language, "look.error.ollama_down"), detail=str(error))
     seconds = time.perf_counter() - started

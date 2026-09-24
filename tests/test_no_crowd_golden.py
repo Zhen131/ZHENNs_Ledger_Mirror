@@ -53,6 +53,8 @@ CHANGED_ON_PURPOSE_55P = (
     "page3.en.overview",
     "page3.en.first_trade",
     "page3.en.first_diary_entry",
+    "page2.zh-CN",  # S-11: page 2's three counts labelled in plain words, the three numbers unchanged
+    "page2.en",
 )
 CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55, *CHANGED_ON_PURPOSE_56, *CHANGED_ON_PURPOSE_57, *CHANGED_ON_PURPOSE_55P)
 
@@ -219,3 +221,28 @@ def test_55p_look_prints_the_scripted_paragraph_without_its_number(rendered):
     now, then = sections(rendered)["cli.look.diary"], sections(GOLDEN.read_text(encoding="utf-8"))["cli.look.diary"]
     assert then.count(OLD_CLEAN) == 1 and now == then.replace(OLD_CLEAN, DRAFTS["clean"][0])  # everything else as 53 left it
     assert "Mirror (model):\nYou have been here before, judging by what you wrote." in now
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_55p_page_twos_counts_are_the_merges_under_plain_labels(rendered, language):
+    """55B 第五节 S-11: with the six label strings swapped back to the table's before the patch, page 2 is the merge's
+    snapshot byte for byte — the counts, the chart, the crowd and the table all as they were."""
+    from ledger_mirror.i18n import TABLES
+
+    before = {  # the six values the table held at the merge commit (8e6d957)
+        "zh-CN": ["有话", "带着你一句话的决策交易", "沉默", "没有话的决策交易", "30 天平均成绩：有话 · 沉默", "分别按 {due_with_words} 笔和 {due_silent} 笔已满 30 天的交易算"],
+        "en": ["With words", "decision trades with a sentence of yours", "Silent", "decision trades without one", "Mean 30-day score, with words vs silent",
+               "over {due_with_words} and {due_silent} trades whose 30 days have passed"],
+    }[language]
+    keys = [f"mirror.headline.{name}" for name in ("with_words.label", "with_words.sub", "silent.label", "silent.sub", "mean.label", "mean.sub")]
+    page = sections(rendered)[f"page2.{language}"]
+    head = next(line for line in page.splitlines() if "lm-metric-label" in line)
+    counts = re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', head)
+    due = re.search(r"分别按 (\d+) 笔和 (\d+) 笔" if language == "zh-CN" else r"over (\d+) and (\d+) trades", head).groups()  # trades 30 days old
+    swapped = page
+    for key, old in zip(keys, before):
+        new = TABLES[language][key].format(due_with_words=due[0], due_silent=due[1]) if "{" in old else TABLES[language][key]
+        assert swapped.count(new) == 1, new
+        swapped = swapped.replace(new, old.format(due_with_words=due[0], due_silent=due[1]) if "{" in old else old)
+    assert swapped == sections(PAGES_AFTER_55_57.read_text(encoding="utf-8"))[f"page2.{language}"]
+    assert len(counts) == 3 and counts == re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', swapped)

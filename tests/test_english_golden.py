@@ -161,6 +161,22 @@ def sections(snapshot: str) -> dict[str, str]:
     return dict(zip(parts[1::2], parts[2::2]))
 
 
+# 55B 第五节 S-11 (the 9-24 patch): page 2's three counts labelled in plain words; the three numbers unchanged.
+CHANGED_ON_PURPOSE_55P = {
+    "mirror.headline": "page 2's three counts labelled in plain words, the score explained once (55B 第五节 S-11)",
+}
+# the page 2 labels as the golden file has them (the English table before S-11), new → old
+MIRROR_HEADLINE_BEFORE = {
+    "Trades you wrote about": "With words",
+    "you left a sentence of your own on each": "decision trades with a sentence of yours",
+    "Trades you did not write about": "Silent",
+    "not a sentence of yours on these": "decision trades without one",
+    "Mean score 30 days later: written · unwritten": "Mean 30-day score, with words vs silent",
+    "score = how far the price moved in 30 days, counted positive when you were right; over 40 and 8 trades 30 days old":
+        "over 40 and 8 trades whose 30 days have passed",
+}
+
+
 def changed_on_purpose() -> set[str]:
     """Every section any batch lists in its ``CHANGED_ON_PURPOSE_*``."""
     return {name for key, value in globals().items() if key.startswith("CHANGED_ON_PURPOSE_") for name in value}
@@ -184,3 +200,15 @@ def test_english_rendering_is_byte_identical_to_the_golden_snapshot(demo):
         if now[name] != then[name]:
             print("\n".join(difflib.unified_diff(then[name].splitlines(), now[name].splitlines(), f"golden {name}", f"rendered {name}", lineterm="")))
     assert [name for name in kept if now[name] != then[name]] == [], "a section differs from tests/golden/ui_english_73022f7.txt (diff printed above)"
+
+
+def test_55p_page_twos_counts_are_the_same_three_numbers_under_plain_labels(demo):
+    """55B 第五节 S-11: with the six new label strings swapped back, the section is the golden one byte for byte."""
+    golden = GOLDEN.read_text(encoding="utf-8").split("### mirror.headline\n", 1)[1].split("\n### ", 1)[0]
+    now = dict(render_pages(demo, "en"))["mirror.headline"]
+    before = now
+    for new, old in MIRROR_HEADLINE_BEFORE.items():
+        assert before.count(new) == 1, new
+        before = before.replace(new, old)
+    assert before == golden
+    assert re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', now) == re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', golden)

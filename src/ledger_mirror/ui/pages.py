@@ -45,22 +45,24 @@ def page_checkup(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
 
 
 def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
+    """Top to bottom (57B S-1): the three counts; your mood when you wrote and the result 30 days later; the crowd ×
+    your buys and × your sells, side by side (only with the crowd's cache); the table of every trade with words."""
     t = translator(language)
     st.html(components.page_head(t("nav.mirror"), language))
     counts = headline_counts(data)
     st.html(components.metric_grid(components.mirror_headline_items(counts, language)))
-    with st.container(key="card_table"):
-        st.html(components.card_head_for("mirror.table", language))
-        all_fields = st.toggle(t("mirror.toggle"), value=False)
-        st.html(components.mirror_table_html(mirror_rows(data.table, data.notes, all_fields, language), all_fields, language))
     with st.container(key="card_quadrants"):
         frame = quadrant_frame(data.table, language=language)
         st.html(components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0)))
         st.altair_chart(charts.quadrant_bars(frame, language), use_container_width=True, theme=None)
-    if data.crowd is not None and data.crowd_trades is not None:  # 54B: only with the crowd's cache; without it the page is 53's
-        for kind in ("buy", "sell"):
+    if data.crowd is not None and data.crowd_trades is not None:  # 54B: only with the crowd's cache; without it there is no crowd on the page
+        for column, kind in zip(st.columns(2, gap="medium"), ("buy", "sell")):  # a narrow window stacks the two
             rows = crowd_rows(data.table, data.crowd_trades, kind)
-            st.html(components.crowd_card(rows, kind, data.crowd.last, CROWD_HORIZON, language))
+            column.html(components.crowd_card(rows, kind, data.crowd.last, CROWD_HORIZON, language))
+    with st.container(key="card_table"):
+        st.html(components.card_head_for("mirror.table", language))
+        all_fields = st.toggle(t("mirror.toggle"), value=False)
+        st.html(components.mirror_table_html(mirror_rows(data.table, data.notes, all_fields, language), all_fields, language))
 
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:

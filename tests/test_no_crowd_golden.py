@@ -197,19 +197,14 @@ def test_without_a_crowd_cache_page_two_has_no_crowd_and_the_chart_before_the_ta
 PAGES_AFTER_55_57 = ROOT / "tests" / "golden" / "pages_after_55_57.txt"
 
 
-def test_pages_two_and_three_are_what_the_merge_of_55_56_and_57_left(rendered):
+def test_pages_two_and_three_are_what_the_merge_and_the_9_24_patch_left(rendered):
     """``tests/golden/pages_after_55_57.txt`` was written by ``python -m tests.page_snapshots`` on the merge commit
-    (56B 〇-5). It guards the batches after this one; it replaces none of the tests above. While the 9-24 patch
-    (55B 第五节) is under way, the sections it changes on purpose (``CHANGED_ON_PURPOSE_55P``, pinned above) are
-    left out; every other section is still the merge's, byte for byte. S-13 writes the file once more."""
+    (56B 〇-5), and written once more when the 9-24 patch (55B 第五节 S-13) was done; not again. It guards the batches
+    after this one; it replaces none of the tests above."""
     after = PAGES_AFTER_55_57.read_text(encoding="utf-8")
-    now, then = sections(rendered), sections(after)
-    assert list(now) == list(then)
-    kept = [name for name in then if name not in CHANGED_ON_PURPOSE_55P]
-    for name in kept:
-        if now[name] != then[name]:
-            print("\n".join(difflib.unified_diff(then[name].splitlines(), now[name].splitlines(), f"after {name}", f"now {name}", lineterm="", n=1)))
-    assert [name for name in kept if now[name] != then[name]] == []
+    if rendered != after:
+        print("\n".join(difflib.unified_diff(after.splitlines(), rendered.splitlines(), "pages_after_55_57", "now", lineterm="", n=1)))
+    assert rendered == after
 
 
 # ---------------------------------------------------------------- 55B 第五节 (the 9-24 patch): the sections it takes out
@@ -224,10 +219,14 @@ def test_55p_look_prints_the_scripted_paragraph_without_its_number(rendered):
 
 
 @pytest.mark.parametrize("language", ["zh-CN", "en"])
-def test_55p_page_twos_counts_are_the_merges_under_plain_labels(rendered, language):
-    """55B 第五节 S-11: with the six label strings swapped back to the table's before the patch, page 2 is the merge's
-    snapshot byte for byte — the counts, the chart, the crowd and the table all as they were."""
+def test_55p_page_twos_counts_are_the_programs_under_plain_labels(rendered, language, tmp_path, sample_backup, fake_store):
+    """55B 第五节 S-11: page 2's head is what the program renders from ``headline_counts`` on the same sample —
+    the three numbers unchanged — under the six new labels; none of the six old ones is left."""
     from ledger_mirror.i18n import TABLES
+    from ledger_mirror.ui import components
+    from ledger_mirror.ui.data import headline_counts, load_demo
+    from tests.conftest import SAMPLE, utc
+    from tests.test_ui_data import write_fields
 
     before = {  # the six values the table held at the merge commit (8e6d957)
         "zh-CN": ["有话", "带着你一句话的决策交易", "沉默", "没有话的决策交易", "30 天平均成绩：有话 · 沉默", "分别按 {due_with_words} 笔和 {due_silent} 笔已满 30 天的交易算"],
@@ -236,13 +235,14 @@ def test_55p_page_twos_counts_are_the_merges_under_plain_labels(rendered, langua
     }[language]
     keys = [f"mirror.headline.{name}" for name in ("with_words.label", "with_words.sub", "silent.label", "silent.sub", "mean.label", "mean.sub")]
     page = sections(rendered)[f"page2.{language}"]
-    head = next(line for line in page.splitlines() if "lm-metric-label" in line)
-    counts = re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', head)
-    due = re.search(r"分别按 (\d+) 笔和 (\d+) 笔" if language == "zh-CN" else r"over (\d+) and (\d+) trades", head).groups()  # trades 30 days old
-    swapped = page
+    write_fields(tmp_path / "notes_fields.jsonl", sample_backup)
+    demo = load_demo(SAMPLE, tmp_path, fields=tmp_path / "notes_fields.jsonl", store=fake_store, now=utc(2026, 9, 19))
+    counts = headline_counts(demo)
+    head = components.metric_grid(components.mirror_headline_items(counts, language))
+    assert f"html: {head}" in page  # the head on the page is the program's, from the counts
+    assert re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', head) == [str(counts["with_words"]), str(counts["silent"]),
+                                                                                 f"{components.percent(counts['mean_30d_with_words'])} · {components.percent(counts['mean_30d_silent'])}"]
     for key, old in zip(keys, before):
-        new = TABLES[language][key].format(due_with_words=due[0], due_silent=due[1]) if "{" in old else TABLES[language][key]
-        assert swapped.count(new) == 1, new
-        swapped = swapped.replace(new, old.format(due_with_words=due[0], due_silent=due[1]) if "{" in old else old)
-    assert swapped == sections(PAGES_AFTER_55_57.read_text(encoding="utf-8"))[f"page2.{language}"]
-    assert len(counts) == 3 and counts == re.findall(r'<div class="lm-metric-value[^"]*">([^<]*)</div>', swapped)
+        new = TABLES[language][key].format(due_with_words=counts["due_30d_with_words"], due_silent=counts["due_30d_silent"]) if "{" in old else TABLES[language][key]
+        old = old.format(due_with_words=counts["due_30d_with_words"], due_silent=counts["due_30d_silent"]) if "{" in old else old
+        assert page.count(new) == 1 and old not in page.replace(new, ""), (new, old)  # the Chinese subline keeps its old half, after the score's explanation

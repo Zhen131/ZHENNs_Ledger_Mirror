@@ -262,6 +262,9 @@ def look_byline(source: str, seconds: float, language: str = DEFAULT_LANGUAGE) -
 
 # ---------------------------------------------------------------- page 3 said plainly (55B S-3 to S-6)
 
+PLAIN_COLUMNS = ("days", "due", "right", "share", "mean", "worst", "best")  # ``i18n``: plain.col.<name>
+PLAIN_DAYS = (7, 30, 90)  # the small table's rows; the light's own horizon is added when it is 1 or 120 days
+
 
 def _share_of(right: int, due: int) -> str:
     return f"{right / due * 100:.1f}%" if due else "—"
@@ -319,6 +322,89 @@ def light_card(light, language: str = DEFAULT_LANGUAGE) -> str:
         f'<div class="lm-card lm-light-card">{light_badge(light.level, light.kind, light.days, "look", language)}{how_judged(light.kind, language)}'
         f'<p class="lm-conclusion">{escape(conclusion(light, "look", language))}</p></div>'
     )
+
+
+def horizon_table(numbers, days: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-5: one type's small table — a row per horizon (7, 30, 90, and the light's 1 or 120), the light's row
+    marked; a horizon with none due shows 0 and dashes. ``numbers`` is a ``data.KindNumbers``."""
+    t = translator(language)
+    head = "".join(f"<th>{escape(t(f'plain.col.{name}'))}</th>" if name == "days" else f'<th class="lm-num">{escape(t(f"plain.col.{name}"))}</th>'
+                   for name in PLAIN_COLUMNS)
+    rows = []
+    for row_days in sorted(set(PLAIN_DAYS) | {days}):
+        h = numbers.horizons.get(row_days)
+        if h is None:
+            cells = '<td class="lm-num">0</td>' + '<td class="lm-num lm-muted">—</td>' * 5
+        else:
+            cells = (f'<td class="lm-num">{h.due}</td><td class="lm-num">{h.right}</td><td class="lm-num">{_share_of(h.right, h.due)}</td>'
+                     + "".join(_score_cell(value, percent(value)) for value in (h.mean, h.worst, h.best)))
+        marked = ' class="lm-plain-on"' if row_days == days else ""
+        rows.append(f'<tr{marked}><td class="lm-field">{escape(t("plain.row", days=row_days))}</td>{cells}</tr>')
+    return f'<table class="lm-table lm-plain-table"><tr>{head}</tr>{"".join(rows)}</table>'
+
+
+def usual_line(light, key: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """The line under a small table: your usual of that type at the light's horizon. ``key`` is ``buy``, ``sell``,
+    ``journal_buy`` or ``journal_sell``."""
+    t = translator(language)
+    usual = light.usual
+    if usual.due == 0:
+        area = "journal" if key.startswith("journal_") else "verdict"
+        sentence = t(f"{area}.usual_none", kind=t(f"{area}.kind.{light.kind}"), days=light.days)
+    else:
+        sentence = t(f"plain.usual.{key}", days=light.days, due=usual.due, right=usual.right, share=_share_of(usual.right, usual.due), mean=percent(usual.mean))
+    return f'<p class="lm-plain-usual">{escape(sentence)}</p>'
+
+
+def block_count(block, area: str = "look", language: str = DEFAULT_LANGUAGE) -> str | None:
+    """The line over the small tables: how many similar ones of each type, and how many too recent to score.
+    None below the group's minimum (the old line with their dates is shown instead)."""
+    t = translator(language)
+    if block.matched < block.min_group:
+        return None
+    buys, sells = (block.kinds[kind].n if kind in block.kinds else 0 for kind in ("buy", "sell"))
+    if area == "journal":
+        line = t("plain.count.journal", n=block.matched, buy=buys, sell=sells, neither=block.neither)
+    elif buys and sells:
+        line = t("plain.count.both", n=block.matched, buy=buys, sell=sells)
+    else:
+        line = t("plain.count.buy" if buys else "plain.count.sell", n=block.matched)
+    too_recent = sum(numbers.too_recent for numbers in block.kinds.values())
+    if too_recent:
+        line += t("punct.sentence") + t(f"plain.too_recent.{'journal' if area == 'journal' else 'trades'}", n=too_recent)
+    return line
+
+
+def block_body(block, days: int, area: str = "look", language: str = DEFAULT_LANGUAGE) -> str:
+    """The small tables, one per type (the main light's first), each with your usual under it. Fewer similar
+    ones than the group's minimum: the old line with their dates, no table; none: the old line saying so."""
+    t = translator(language)
+    area_keys = "journal" if area == "journal" else "facts"
+    if block.matched == 0:
+        return f'<p class="lm-plain-line">{escape(t(f"{area_keys}.none"))}</p>'
+    if block.matched < block.min_group:
+        few = t(f"{area_keys}.few", n=block.matched, fields=block.fields, dates=t("punct.list").join(block.dates), min_group=block.min_group)
+        return f'<p class="lm-plain-line">{escape(few)}</p>'
+    count = f'<p class="lm-plain-line">{escape(block_count(block, area, language))}</p>'
+    kinds = sorted(block.kinds, key=lambda kind: kind != block.main)
+    parts = []
+    for kind in kinds:
+        key = kind if area == "look" else f"journal_{kind}"
+        caption = f'<p class="lm-plain-kind">{escape(t(f"plain.kind.{key}"))}</p>' if len(kinds) > 1 else ""
+        parts.append(caption + horizon_table(block.kinds[kind], days, language) + usual_line(block.lights[kind], key, language))
+    return count + "".join(parts)
+
+
+def trades_card(block, days: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-5: the trades' small tables, under the chart and the list."""
+    return card(text(language, "plain.trades.title"), text(language, "look.facts.sub"), block_body(block, days, "look", language))
+
+
+def journal_card(block, days: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-5: the diary's small tables, titled as before, with its own light and the program's sentence over them."""
+    light = block.lights[block.main]
+    head = light_badge(light.level, light.kind, light.days, "journal", language) + f'<p class="lm-conclusion">{escape(conclusion(light, "journal", language))}</p>'
+    return card(text(language, "journal.title"), text(language, "journal.sub"), head + block_body(block, days, "journal", language))
 
 
 def hint(language: str = DEFAULT_LANGUAGE) -> str:

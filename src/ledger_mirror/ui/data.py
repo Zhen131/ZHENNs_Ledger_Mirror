@@ -583,6 +583,55 @@ def similar_moments(look, lookup: MomentLookup) -> Moments:
     return Moments(days=look.days, trades=trades, journal=journal)
 
 
+# ---------------------------------------------------------------- page 3 said plainly (55B S-3 to S-5): the numbers the small tables show
+
+
+@dataclass
+class KindNumbers:
+    """One type among the similar ones (a buy or a sell; for the diary, the lean): how many, how many too recent
+    to score at all, and at every scored horizon with at least one due the counts (``look.HorizonFacts``)."""
+
+    kind: str
+    n: int
+    too_recent: int
+    horizons: dict = field(default_factory=dict)  # days → HorizonFacts, the look table's horizons (1 to 120 days)
+
+
+@dataclass
+class Block:
+    """The trades' similar ones — or the diary's — as page 3's small tables show them. Counted from the same
+    matches as the facts card; with fewer than ``min_group`` matches only their dates are shown."""
+
+    matched: int
+    dates: list[str]
+    fields: str  # what they were found by, as the old facts line writes it (``valence=positive, …``) in the page's language
+    min_group: int
+    kinds: dict[str, KindNumbers]  # "buy" / "sell" among the matches; empty below ``min_group``
+    lights: dict  # per type: ``verdict.Light`` at the light's horizon
+    main: str  # the type whose light is the main one
+    neither: int = 0  # the diary only: similar entries that lean neither way
+
+
+def block_of(facts, lights: dict, main: str, language: str = DEFAULT_LANGUAGE, neither: int = 0) -> Block:
+    """``look.Facts`` and its lights, counted for the small tables: per type, every horizon the table carries."""
+    from ..look import _horizon_facts, _pairs
+
+    kinds = {}
+    if len(facts.matched) >= facts.min_group:
+        for kind, type_facts in facts.by_type.items():
+            rows = facts.matched[facts.matched["type"] == kind]
+            horizons = {}
+            for days in LOOK_HORIZONS:
+                numbers = _horizon_facts(rows[f"score_{days}d"]) if f"score_{days}d" in rows else None
+                if numbers is not None:
+                    horizons[days] = numbers
+            kinds[kind] = KindNumbers(kind=kind, n=type_facts.n, too_recent=type_facts.too_recent, horizons=horizons)
+    return Block(
+        matched=int(len(facts.matched)), dates=facts.dates() if not facts.matched.empty else [],
+        fields=_pairs(facts, facts.matched_on, language), min_group=facts.min_group, kinds=kinds, lights=lights, main=main, neither=neither,
+    )
+
+
 @dataclass
 class LookResult:
     fields: NoteFields
@@ -600,6 +649,8 @@ class LookResult:
     stated: dict[str, str] = field(default_factory=dict)  # 55B S-3: the fields the thought states that similar ones are looked for by
     matched_on: list[str] = field(default_factory=list)  # the ones the similar trades were found by; the others were left out to find any
     said: str | None = None  # the horizon the thought states (it only picks the light's days); None when it states none
+    block: Block | None = None  # 55B S-5: the trades' small tables
+    journal_block: Block | None = None  # the diary's; None when no diary was given
 
 
 @dataclass
@@ -661,4 +712,6 @@ def run_look(
         stated=dict(look.facts.stated),
         matched_on=list(look.facts.matched_on),
         said=look.said,
+        block=block_of(look.facts, look.lights, look.main, language),
+        journal_block=block_of(look.journal.facts, look.journal.lights, look.journal.main, language, look.journal.neither) if look.journal is not None else None,
     )

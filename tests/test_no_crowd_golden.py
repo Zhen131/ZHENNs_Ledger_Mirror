@@ -84,15 +84,45 @@ def index_of(items, needle: str) -> int:
 
 
 @pytest.mark.parametrize("name", CHANGED_ON_PURPOSE_55)
-def test_55_page_three_is_53s_with_the_tags_over_the_light_and_its_info_mark_and_sentence(rendered, name):
+def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_small_tables_and_folds_the_raw_records(rendered, name):
     from ledger_mirror.i18n import text
 
     language = name.split(".")[1]
+    t = lambda key, **values: text(language, key, **values)  # noqa: E731
     now, then = elements(sections(rendered)[name]), elements(sections(GOLDEN.read_text(encoding="utf-8"))[name])
-    read = index_of(now, '<div class="lm-read">')
-    old_light = then[read]
-    assert body(old_light).startswith('<div class="lm-card lm-light-card">') and body(old_light).endswith("</div></div>")
-    new_light = body(now[read + 1])
-    assert new_light.startswith(body(old_light)[: -len("</div>")])  # 53's badge first, then the ⓘ and the program's sentence
-    assert 'class="lm-how" tabindex="0"' in new_light and f'<p class="lm-conclusion">{text(language, "plain.too_few.buy", days=30, due=3)}</p>' in new_light
-    assert now[:read] + [old_light] + now[read + 2:] == then  # everything else is 53's, byte for byte
+
+    # the K-line chart and the list: byte for byte 53's, from the chart's card head to the list's last table
+    def chart_and_list(items):
+        first = index_of(items, f'<p class="lm-card-title">{t("kline.title")}</p>')
+        last = max(i for i, (_, kind, _) in enumerate(items) if kind == "dataframe")
+        return "".join(text_ for _, _, text_ in items[first:last + 1])
+
+    assert chart_and_list(now) == chart_and_list(then)
+
+    # top to bottom: what it was read as, the light, the chart, the small tables, the paragraph, the raw records
+    order = [
+        index_of(now, '<div class="lm-read">'),
+        index_of(now, '<div class="lm-card lm-light-card">'),
+        index_of(now, t("kline.title")),
+        index_of(now, t("plain.trades.title")),
+        index_of(now, f'<p class="lm-card-title">{t("journal.title")}</p>'),  # the new diary card; the old one is in the fold, further down
+        index_of(now, "lm-accent-card"),
+        index_of(now, f"expander: {t('plain.raw.title')} expanded False"),
+    ]
+    assert order == sorted(order) and order[-2] == order[-3] + 1
+
+    # the light's card holds 53's badge, then the ⓘ and the program's sentence
+    old_light = body(then[index_of(then, '<div class="lm-card lm-light-card">')])
+    new_light = body(now[order[1]])
+    assert old_light.endswith("</div></div>") and new_light.startswith(old_light[: -len("</div>")])
+    assert 'class="lm-how" tabindex="0"' in new_light and f'<p class="lm-conclusion">{t("plain.too_few.buy", days=30, due=3)}</p>' in new_light
+
+    # the paragraph is 53's accent card, byte for byte, right under the diary's small tables
+    assert body(now[order[5]]) == body(then[index_of(then, "lm-accent-card")]) and order[5] == order[4] + 1
+
+    # the three old cards — the fields, the facts, the diary's — are 53's byte for byte, inside the folded raw records
+    fold_indent = now[order[6]][0]
+    folded = [body(item) for item in now[order[6] + 1:] if item[1] == "html" and item[0] > fold_indent]
+    old_cards = [body(then[index_of(then, f'<p class="lm-card-title">{t(f"{area}.title")}</p>')]) for area in ("look.fields", "look.facts", "journal")]
+    assert folded == old_cards
+    assert "expander: " + t("look.fields.title") not in sections(rendered)[name]  # the old fold is gone; its card is in the new one

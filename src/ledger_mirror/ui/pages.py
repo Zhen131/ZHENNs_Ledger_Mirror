@@ -64,9 +64,9 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
 
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:
-    """Top to bottom (53B): the input; what the sentence was read as (55B); the main light; the K-line chart; the
-    similar moments' list; the facts, the diary's card and the paragraph; the fields, folded away. Each result card
-    but the light's is the same HTML as before."""
+    """Top to bottom (55B): the input; what the sentence was read as; the main light with its ⓘ and the program's
+    sentence; the K-line chart; the similar moments' list; the small tables, the trades' and the diary's; the
+    paragraph; then, folded away, the raw records — the fields, the facts, the diary's card as before."""
     t = translator(language)
     st.html(components.page_head(t("nav.look"), language))
     with st.container(key="card_look"):
@@ -101,10 +101,15 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
         look_id = hashlib.sha1(repr(chart.look).encode("utf-8")).hexdigest()[:10]
         look_chart(data, result.moments, chart, look_id, language)
         look_list(result.moments, chart, look_id, language, data.crowd)
-    for piece in rest:  # the facts, the diary's card, the paragraph
-        st.html(piece)
-    with st.expander(t("look.fields.title"), expanded=False):
-        st.html(fields)
+    raw, paragraph = rest[:-1], rest[-1]  # the facts and the diary's card as before; the paragraph
+    if result.block is not None:
+        st.html(components.trades_card(result.block, result.light.days, language))
+    if result.journal_block is not None:
+        st.html(components.journal_card(result.journal_block, result.light.days, language))
+    st.html(paragraph)
+    with st.expander(t("plain.raw.title"), expanded=False):
+        for piece in [fields, *raw]:
+            st.html(piece)
 
 
 # ---------------------------------------------------------------- page 3: the K-line chart and the list (53B)

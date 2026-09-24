@@ -163,6 +163,12 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
   background: {INK}; color: {SHELL}; font-size: 12.5px; font-weight: 400; line-height: 1.6; text-align: left; white-space: normal;
   padding: 10px 14px; border-radius: 12px; box-shadow: {SHADOW_SOFT}; }}
 .lm-how:hover .lm-how-tip, .lm-how:focus .lm-how-tip, .lm-how:focus-within .lm-how-tip {{ display: block; }}
+.lm-plain-line {{ font-size: 13.5px; color: {INK}; line-height: 1.6; margin: 0 0 8px 0; }}
+.lm-plain-kind {{ font-size: 13px; font-weight: 700; color: {INK}; margin: 14px 0 2px 0; }}
+.lm-plain-table td {{ padding: 8px 6px; }}
+.lm-plain-table tr.lm-plain-on td {{ background: {ACCENT_SOFT}; }}
+.lm-plain-table tr.lm-plain-on td.lm-field {{ color: {ACCENT_STRONG}; font-weight: 700; }}
+.lm-plain-usual {{ font-size: 13px; color: {MUTED}; margin: 8px 2px 4px 2px; font-variant-numeric: tabular-nums; }}
 
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};

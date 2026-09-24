@@ -121,3 +121,50 @@ def test_the_info_mark_explains_the_draw_and_opens_on_hover_or_focus_in_css_alon
 
     assert ".lm-how:hover .lm-how-tip, .lm-how:focus .lm-how-tip, .lm-how:focus-within .lm-how-tip { display: block; }" in CSS
     assert ".lm-how-tip { display: none; position: absolute;" in CSS
+
+
+# ---------------------------------------------------------------- P-5: the small tables
+
+
+def rows_of(table_html: str) -> list[list[str]]:
+    return [re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row) for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table_html)]
+
+
+@pytest.mark.parametrize("horizon, days, shown", [("weeks", 30, [7, 30, 90]), ("intraday", 1, [1, 7, 30, 90]), ("years", 120, [7, 30, 90, 120])])
+def test_the_table_has_a_row_per_horizon_the_lights_marked_and_your_usual_under_it(monkeypatch, horizon, days, shown):
+    result = look(monkeypatch, {"valence": "positive", "intent": "buy", "horizon": horizon}, _table_51d())
+    html = components.trades_card(result.block, result.light.days, "zh-CN")
+    table = re.search(r'<table class="lm-table lm-plain-table">.*?</table>', html).group(0)
+    rows = rows_of(table)
+    assert rows[0] == ["期限", "到期", "对了", "对的比例", "平均", "最低", "最高"]
+    assert [row[0] for row in rows[1:]] == [f"{d} 天" for d in shown]
+    assert re.findall(r'<tr class="lm-plain-on"><td class="lm-field">([^<]*)</td>', table) == [f"{days} 天"]
+    numbers = result.block.kinds["buy"].horizons
+    for row, d in zip(rows[1:], shown):
+        h = numbers[d]
+        assert row[1:] == [str(h.due), str(h.right), f"{h.right / h.due * 100:.1f}%", f"{h.mean * 100:+.1f}%", f"{h.worst * 100:+.1f}%", f"{h.best * 100:+.1f}%"]
+    usual = result.light.usual
+    assert f'<p class="lm-plain-usual">你平时的买入 · {days} 天：到期 {usual.due} 笔，对了 {usual.right} 笔（{usual.right / usual.due * 100:.1f}%），平均 {usual.mean * 100:+.1f}%</p>' in html
+    assert "<p class=\"lm-plain-line\">一共 119 笔相似，全是买入。</p>" in html
+
+
+def test_both_types_get_a_table_each_the_main_lights_first_with_the_too_recent_counted():
+    from ledger_mirror.look import build_look
+    from ledger_mirror.schema import NoteFields
+    from ledger_mirror.ui.data import block_of
+
+    for intent, first in (("unstated", "买入"), ("sell", "卖出")):
+        built = build_look(NoteFields.model_validate({"valence": "positive", "intent": intent}), _facts_table())
+        block = block_of(built.facts, built.lights, built.main, "zh-CN")
+        html = components.trades_card(block, built.days, "zh-CN")
+        assert html.count('<table class="lm-table lm-plain-table">') == 2
+        assert re.findall(r'<p class="lm-plain-kind">([^<]*)</p>', html) == ([first, "卖出" if first == "买入" else "买入"])
+        assert "一共 6 笔相似：买入 4 笔，卖出 2 笔。其中 1 笔太近，还算不出成绩。" in html
+
+
+def test_fewer_than_three_give_the_dates_and_no_table_none_says_none(monkeypatch):
+    few = look(monkeypatch, {"valence": "positive", "intent": "buy"}, _book([WRONG] * 2, [RIGHT] * 60))
+    html = components.trades_card(few.block, few.light.days, "zh-CN")
+    assert "<table" not in html and "过去的相似时刻：2 笔（按 情绪好坏=正面、打算=买入 匹配），日期 2025-01-01、2025-01-02。" in html
+    none = look(monkeypatch, {"valence": "neutral"}, _book([WRONG] * 2, [RIGHT] * 60))
+    assert "<table" not in components.trades_card(none.block, none.light.days, "zh-CN") and "你的记录里没有找到" in components.trades_card(none.block, 30, "zh-CN")

@@ -84,7 +84,7 @@ def index_of(items, needle: str) -> int:
 
 
 @pytest.mark.parametrize("name", CHANGED_ON_PURPOSE_55)
-def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_small_tables_and_folds_the_raw_records(rendered, name):
+def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_plain_pieces_in_order(rendered, name):
     from ledger_mirror.i18n import text
 
     language = name.split(".")[1]
@@ -99,13 +99,14 @@ def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_small_tab
 
     assert chart_and_list(now) == chart_and_list(then)
 
-    # top to bottom: what it was read as, the light, the chart, the small tables, the paragraph, the raw records
+    # top to bottom: what it was read as, the light, the chart, the small tables, the model's title and paragraph, the raw records
     order = [
         index_of(now, '<div class="lm-read">'),
         index_of(now, '<div class="lm-card lm-light-card">'),
         index_of(now, t("kline.title")),
         index_of(now, t("plain.trades.title")),
         index_of(now, f'<p class="lm-card-title">{t("journal.title")}</p>'),  # the new diary card; the old one is in the fold, further down
+        index_of(now, t("plain.model.title")),
         index_of(now, "lm-accent-card"),
         index_of(now, f"expander: {t('plain.raw.title')} expanded False"),
     ]
@@ -117,12 +118,12 @@ def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_small_tab
     assert old_light.endswith("</div></div>") and new_light.startswith(old_light[: -len("</div>")])
     assert 'class="lm-how" tabindex="0"' in new_light and f'<p class="lm-conclusion">{t("plain.too_few.buy", days=30, due=3)}</p>' in new_light
 
-    # the paragraph is 53's accent card, byte for byte, right under the diary's small tables
-    assert body(now[order[5]]) == body(then[index_of(then, "lm-accent-card")]) and order[5] == order[4] + 1
+    # the model's paragraph is 53's accent card, byte for byte, right under its title
+    assert body(now[order[6]]) == body(then[index_of(then, "lm-accent-card")])
 
     # the three old cards — the fields, the facts, the diary's — are 53's byte for byte, inside the folded raw records
-    fold_indent = now[order[6]][0]
-    folded = [body(item) for item in now[order[6] + 1:] if item[1] == "html" and item[0] > fold_indent]
+    fold_indent = now[order[7]][0]
+    folded = [body(item) for item in now[order[7] + 1:] if item[1] == "html" and item[0] > fold_indent]
     old_cards = [body(then[index_of(then, f'<p class="lm-card-title">{t(f"{area}.title")}</p>')]) for area in ("look.fields", "look.facts", "journal")]
     assert folded == old_cards
     assert "expander: " + t("look.fields.title") not in sections(rendered)[name]  # the old fold is gone; its card is in the new one

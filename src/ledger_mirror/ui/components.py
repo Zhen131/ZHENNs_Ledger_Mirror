@@ -407,6 +407,22 @@ def journal_card(block, days: int, language: str = DEFAULT_LANGUAGE) -> str:
     return card(text(language, "journal.title"), text(language, "journal.sub"), head + block_body(block, days, "journal", language))
 
 
+def model_head(language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-6: the title over the model's paragraph."""
+    return f'<p class="lm-model-title">{escape(text(language, "plain.model.title"))}</p>'
+
+
+def fallback_card(result, language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-6: when the paragraph fell back to the template, the page says so in one line and gives the program's
+    sentences — the trades', then the diary's — instead of the long template (which stays in the folded records)."""
+    sentences = [text(language, "plain.model.fallback")]
+    if result.light is not None:
+        sentences.append(conclusion(result.light, "look", language))
+    if result.journal_light is not None:
+        sentences.append(conclusion(result.journal_light, "journal", language))
+    return accent_card("\n\n".join(sentences), result.disclaimer, look_byline(result.source, result.seconds, language))
+
+
 def hint(language: str = DEFAULT_LANGUAGE) -> str:
     return f'<div class="lm-hint">{escape(text(language, "look.hint"))}</div>'
 

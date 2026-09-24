@@ -169,6 +169,7 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-plain-table tr.lm-plain-on td {{ background: {ACCENT_SOFT}; }}
 .lm-plain-table tr.lm-plain-on td.lm-field {{ color: {ACCENT_STRONG}; font-weight: 700; }}
 .lm-plain-usual {{ font-size: 13px; color: {MUTED}; margin: 8px 2px 4px 2px; font-variant-numeric: tabular-nums; }}
+.lm-model-title {{ font-size: 18px; font-weight: 700; color: {INK}; margin: 8px 0 0 2px; }}
 
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};

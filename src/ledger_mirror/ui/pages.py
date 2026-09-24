@@ -65,8 +65,9 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:
     """Top to bottom (55B): the input; what the sentence was read as; the main light with its ⓘ and the program's
-    sentence; the K-line chart; the similar moments' list; the small tables, the trades' and the diary's; the
-    paragraph; then, folded away, the raw records — the fields, the facts, the diary's card as before."""
+    sentence; the K-line chart; the similar moments' list; the small tables, the trades' and the diary's; the model's
+    paragraph under its title (the program's sentences when it fell back to the template); then, folded away, the
+    raw records — the fields, the facts, the diary's card as before (and the template's paragraph when it was used)."""
     t = translator(language)
     st.html(components.page_head(t("nav.look"), language))
     with st.container(key="card_look"):
@@ -106,9 +107,10 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
         st.html(components.trades_card(result.block, result.light.days, language))
     if result.journal_block is not None:
         st.html(components.journal_card(result.journal_block, result.light.days, language))
-    st.html(paragraph)
+    st.html(components.model_head(language))
+    st.html(paragraph if result.source == "model" else components.fallback_card(result, language))
     with st.expander(t("plain.raw.title"), expanded=False):
-        for piece in [fields, *raw]:
+        for piece in [fields, *raw] + ([paragraph] if result.source != "model" else []):
             st.html(piece)
 
 

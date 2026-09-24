@@ -168,3 +168,78 @@ def test_fewer_than_three_give_the_dates_and_no_table_none_says_none(monkeypatch
     assert "<table" not in html and "过去的相似时刻：2 笔（按 情绪好坏=正面、打算=买入 匹配），日期 2025-01-01、2025-01-02。" in html
     none = look(monkeypatch, {"valence": "neutral"}, _book([WRONG] * 2, [RIGHT] * 60))
     assert "<table" not in components.trades_card(none.block, none.light.days, "zh-CN") and "你的记录里没有找到" in components.trades_card(none.block, 30, "zh-CN")
+
+
+# ---------------------------------------------------------------- P-9 for the new pieces: no English in Chinese, the same numbers
+
+
+def new_pieces(result: LookResult, language: str) -> list[str]:
+    pieces = [components.reading_html(result, language), components.look_result_html(result, language)[0],
+              components.trades_card(result.block, result.light.days, language), components.model_head(language), components.fallback_card(result, language)]
+    if result.journal_block is not None:
+        pieces.append(components.journal_card(result.journal_block, result.light.days, language))
+    return pieces
+
+
+@pytest.mark.parametrize("stated, table", [
+    ({"valence": "positive", "intent": "buy"}, "51d"), ({"valence": "positive", "intent": "sell", "horizon": "years"}, "facts"),
+    ({"valence": "positive", "intent": "buy", "arousal": "activated", "horizon": "intraday"}, "51d"), ({"valence": "positive"}, "few"),
+])
+def test_the_new_pieces_in_chinese_leak_no_english_and_carry_the_same_numbers(monkeypatch, stated, table):
+    book = {"51d": _table_51d, "facts": _facts_table, "few": lambda: _book([WRONG] * 2, [RIGHT] * 9)}[table]()
+    monkeypatch.setattr(i18n, "MISSING", set())
+    english = new_pieces(look(monkeypatch, stated, book, "en", "fine"), "en")
+    chinese = new_pieces(look(monkeypatch, stated, book, "zh-CN", "fine"), "zh-CN")
+    for en, zh in zip(english, chinese):
+        assert Counter(NUMBER.findall(unescape(en))) == Counter(NUMBER.findall(unescape(zh))), (en, zh)
+    rendered = "\n".join(chinese)
+    leaks = [(key, part) for key, sentence in EN.items() if key not in SAME_IN_EVERY_LANGUAGE
+             for part in re.split(r"\{[^}]*\}", sentence) if len(part) >= 12 and part in rendered]
+    assert not leaks and i18n.MISSING == set()
+
+
+def test_nothing_the_new_pieces_say_trips_the_advice_guard_or_the_new_guards(monkeypatch):
+    from ledger_mirror.agents.summarizer import comparison_problems, violates
+
+    for language in ("zh-CN", "en"):
+        result = look(monkeypatch, {"valence": "positive", "intent": "buy"}, _table_51d(), language, "fine")
+        for piece in new_pieces(result, language)[:3]:
+            words = re.sub(r"<[^>]+>", " ", piece)
+            assert violates(words) == [], (language, piece)
+        assert comparison_problems(components.conclusion(result.light, "look", language)) == []
+
+
+# ---------------------------------------------------------------- P-7 and S-6 on the page: the model's title; the fallback in one line
+
+
+def page(scenario: str) -> list[dict]:
+    if find_spec("streamlit") is None:
+        pytest.skip("the [ui] extra is not installed")
+    done = subprocess.run([sys.executable, "-m", "tests.page3_plain_runs", scenario], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-3000:]
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_when_the_paragraph_falls_back_the_page_says_so_in_one_line_and_folds_the_long_template():
+    for seen in page("advising"):
+        language = seen["language"]
+        t = lambda key, **values: text(language, key, **values)  # noqa: E731
+        assert not seen["exception"] and seen["expanders"] == [[t("plain.raw.title"), False]]
+        top = seen["top"]
+        head = top.index(f'<p class="lm-model-title">{t("plain.model.title")}</p>')
+        fallback = top[head + 1]
+        assert fallback.startswith(f'<div class="lm-accent-card"><p>{escape(t("plain.model.fallback"))}</p><p>{escape(t("plain.too_few.buy", days=30, due=3))}</p>'
+                                   f'<p>{escape(t("plain.too_few.journal_buy", days=30, due=1))}</p><p class="lm-disclaimer">')
+        assert t("look.source.template") in fallback and t("template.many", n=3) not in fallback
+        long_template = [html for html in seen["folded"] if html.startswith('<div class="lm-accent-card">')]
+        assert len(long_template) == 1 and t("template.many", n=3) in long_template[0] and seen["folded"][-1] == long_template[0]
+        assert not any(t("template.many", n=3) in html for html in top)
+        assert len(seen["folded"]) == 4  # the fields, the facts, the diary's card as before, then the template's paragraph
+
+
+def test_when_the_model_passes_the_raw_records_hold_the_three_old_cards_only():
+    for seen in page("scripted"):
+        t = lambda key, **values: text(seen["language"], key, **values)  # noqa: E731
+        assert not seen["exception"] and len(seen["folded"]) == 3
+        assert [re.search(r'<p class="lm-card-title">([^<]*)</p>', html).group(1) for html in seen["folded"]] == [t("look.fields.title"), t("look.facts.title"), t("journal.title")]
+        assert seen["top"][seen["top"].index(f'<p class="lm-model-title">{t("plain.model.title")}</p>') + 1].startswith('<div class="lm-accent-card"><p>You have been here 3 times')

@@ -377,3 +377,34 @@ def test_pages_one_and_two_carry_no_word_of_advice(demo, language):
         if name.startswith(("checkup.", "mirror.", "chart.")):
             words = re.sub(r'<td class="lm-words">[^<]*</td>', " ", body)  # the trader's own sentences are theirs, not the program's
             assert violates(unescape(re.sub(r"<[^>]+>", " ", words))) == [], name
+
+
+# ---------------------------------------------------------------- S-6: both tables, the same new keys, in the two places 57B allows
+
+
+PAGE_ONE_KEYS = [
+    *(f"indicator.A{i}.question" for i in range(1, 7)),
+    "indicator.A1.plain", "indicator.A2.plain", "indicator.A3.plain", "indicator.A4.plain", "indicator.A4.side", "indicator.A5.plain",
+    "indicator.A6.plain", "indicator.A6.side", "indicator.plain.none", *(f"indicator.A{i}.read" for i in range(1, 7)),
+    "indicator.academic", "indicator.n_line", "indicator.info.academic", "indicator.info.source", "indicator.info.how", "indicator.info.read",
+]
+PAGE_TWO_KEYS = [
+    "mirror.quadrants.group.positive.activated", "mirror.quadrants.group.positive.calm", "mirror.quadrants.group.negative.activated",
+    "mirror.quadrants.group.negative.calm", "mirror.quadrants.count_one", "mirror.quadrants.mood", "mirror.quadrants.info", "info.label",
+    "mirror.crowd.info", "mirror.pager.prev", "mirror.pager.next", "mirror.pager.where", "mirror.pager.jump", "mirror.pager.option",
+]
+
+
+def test_the_new_words_are_in_both_tables_right_below_the_two_lines_57b_names():
+    """57B 〇-5: new keys only right below ``indicator.not_enough`` (page 1) and ``mirror.quadrants.sub`` (page 2),
+    in both tables, so the three branches of W18 meet without a conflict in the tables."""
+    from ledger_mirror.i18n import TABLES
+    from tests.test_i18n import placeholders
+
+    for language, table in TABLES.items():
+        keys = list(table)
+        for anchor, added in (("indicator.not_enough", PAGE_ONE_KEYS), ("mirror.quadrants.sub", PAGE_TWO_KEYS)):
+            start = keys.index(anchor) + 1
+            assert keys[start:start + len(added)] == added, (language, anchor)
+        for key in PAGE_ONE_KEYS + PAGE_TWO_KEYS:
+            assert placeholders(table[key]) == placeholders(TABLES["en"][key]), (language, key)

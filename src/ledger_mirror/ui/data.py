@@ -422,8 +422,19 @@ MIRROR_COLUMNS = ("trade_id", "date", "asset", "type", "side", "source_key", "so
 EXTRA_FIELD_COLUMNS = ("expectation", "horizon", "certainty", "self_control")
 
 
-def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, all_fields: bool = False, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
-    """One row per trade with words, oldest first. No quantity, price or amount column, ever."""
+def trade_moments(trades: pd.DataFrame) -> dict[str, datetime]:
+    """Trade id → the trade's moment (UTC): what ``mirror_rows`` orders the table by."""
+    return dict(zip(trades["trade_id"].astype(str), trades["moment_utc"]))
+
+
+def mirror_rows(
+    table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, all_fields: bool = False, language: str = DEFAULT_LANGUAGE,
+    moments: dict[str, datetime] | None = None,
+) -> pd.DataFrame:
+    """One row per trade with words, newest first (57B S-2): by the trade's moment in ``moments`` (``trade_moments``),
+    the latest on top, trades of the same moment by id, so the order never changes between runs. Without ``moments``
+    the table's own order stands for the moment (``trades_frame`` sorted the trades by it). No quantity, price or
+    amount column, ever."""
     t = translator(language)
     noted = spoken(table)
     rows = []
@@ -457,10 +468,24 @@ def mirror_rows(table: pd.DataFrame, notes: dict[str, dict[str, str]] | None, al
     for n in SCORE_HORIZONS:
         columns += [f"score_{n}d", f"score_{n}d_text"]
     frame = pd.DataFrame(rows, columns=columns)
-    frame = frame.sort_values("date", kind="stable").reset_index(drop=True)
+    when = [moments[trade_id] for trade_id in frame["trade_id"]] if moments is not None else list(range(len(frame)))
+    order = sorted(range(len(frame)), key=lambda i: frame.at[i, "trade_id"])  # ties by id: sorted by id first, then stably by moment
+    order = sorted(order, key=lambda i: when[i], reverse=True)
+    frame = frame.iloc[order].reset_index(drop=True)
     for column in frame.columns:
         assert not any(word in column for word in FORBIDDEN_COLUMN_WORDS), f"forbidden column {column!r}"
     return frame
+
+
+TABLE_PAGE_SIZE = 20  # rows of page 2's table on screen at a time (57B S-2)
+
+
+def table_page(rows: pd.DataFrame, page: int, size: int = TABLE_PAGE_SIZE) -> tuple[pd.DataFrame, int, int]:
+    """The rows of one page of the table, the page (brought within 1 … pages) and how many pages there are.
+    Every page holds ``size`` rows but the last, which holds the rest; an empty table is one empty page."""
+    pages = max(1, math.ceil(len(rows) / size))
+    page = min(max(int(page), 1), pages)
+    return rows.iloc[(page - 1) * size: page * size], page, pages
 
 
 def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:

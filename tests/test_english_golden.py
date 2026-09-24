@@ -18,6 +18,7 @@ No Streamlit here.
 
 from __future__ import annotations
 
+from ledger_mirror.ui.data import table_page, trade_moments  # 57B S-2: the table newest first, a page at a time, as page 2 shows it
 import difflib
 import json
 import os
@@ -45,6 +46,16 @@ from tests.conftest import SAMPLE, utc
 from tests.test_ui_data import write_fields
 
 GOLDEN = Path(__file__).resolve().parent / "golden" / "ui_english_73022f7.txt"
+
+# Since 57B the golden file is compared ``### `` section by section: a section a batch changed on purpose is listed in
+# that batch's ``CHANGED_ON_PURPOSE_<batch>`` with the reason, and a test of its own pins what it now means
+# (``tests/test_plain_pages.py`` for 57); every section no batch lists is still byte for byte the golden file's.
+# 57B 〇-8: only page 1's and page 2's sections (checkup.*, mirror.*, chart.*) may be listed here.
+CHANGED_ON_PURPOSE_57 = {
+    "mirror.table_head": "the subtitle says newest first, 20 to a page (S-2)",
+    "mirror.table": "the same rows newest first, then the pager's words (S-2)",
+    "mirror.table.all_fields": "the same rows with all eight fields, newest first (S-2)",
+}
 
 
 @pytest.fixture
@@ -90,9 +101,13 @@ def render_pages(demo, language: str) -> list[tuple[str, str]]:
     parts.append(("mirror.toggle", t("mirror.toggle")))
     parts.append(("mirror.quadrants_head", components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0))))
 
-    # 6. page 2: the table, four and eight fields; the four quadrant labels
-    parts.append(("mirror.table", components.mirror_table_html(mirror_rows(demo.table, demo.notes, language=language), language=language)))
-    parts.append(("mirror.table.all_fields", components.mirror_table_html(mirror_rows(demo.table, demo.notes, all_fields=True, language=language), all_fields=True, language=language)))
+    # 6. page 2: the table, four and eight fields, newest first; every page of it, then the pager's words (57B S-2); the four quadrant labels
+    moments = trade_moments(demo.trades)
+    rows = mirror_rows(demo.table, demo.notes, language=language, moments=moments)
+    pages = table_page(rows, 1)[2]
+    pager = [t("mirror.pager.prev"), components.pager_where(1, pages, language), t("mirror.pager.next"), t("mirror.pager.jump"), t("mirror.pager.option", page=pages)]
+    parts.append(("mirror.table", "\n".join([components.mirror_table_html(rows, language=language), *pager])))
+    parts.append(("mirror.table.all_fields", components.mirror_table_html(mirror_rows(demo.table, demo.notes, all_fields=True, language=language, moments=moments), all_fields=True, language=language)))
     parts.append(("mirror.quadrant_labels", "\n".join(frame["label"])))
 
     # 7. page 3: the input card, the button, the hint, the spinner, the two result cards, the fields table, the accent card
@@ -132,6 +147,18 @@ def render_english(demo) -> str:
     return "".join(f"### {name}\n{body}\n" for name, body in render_pages(demo, "en"))
 
 
+def sections(snapshot: str) -> dict[str, str]:
+    """``### name`` heading → the section's body, in the file's order."""
+    parts = re.split(r"^### (.+)\n", snapshot, flags=re.M)
+    assert parts[0] == "", "a snapshot starts with its first heading"
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def changed_on_purpose() -> set[str]:
+    """Every section any batch lists in its ``CHANGED_ON_PURPOSE_*``."""
+    return {name for key, value in globals().items() if key.startswith("CHANGED_ON_PURPOSE_") for name in value}
+
+
 def test_english_rendering_is_byte_identical_to_the_golden_snapshot(demo):
     rendered = render_english(demo)
     assert DISCLAIMER in rendered and DISCLAIMER == text("en", "look.disclaimer")
@@ -139,7 +166,14 @@ def test_english_rendering_is_byte_identical_to_the_golden_snapshot(demo):
         GOLDEN.parent.mkdir(parents=True, exist_ok=True)
         GOLDEN.write_text(rendered, encoding="utf-8")
     golden = GOLDEN.read_text(encoding="utf-8")
-    if rendered != golden:
-        diff = "\n".join(difflib.unified_diff(golden.splitlines(), rendered.splitlines(), "golden", "rendered", lineterm=""))
-        print(diff)
-    assert rendered == golden, "the English rendering differs from tests/golden/ui_english_73022f7.txt (diff printed above)"
+    then, now = sections(golden), sections(rendered)
+    assert "".join(f"### {name}\n{body}" for name, body in then.items()) == golden  # the split loses nothing
+    assert list(now) == list(then)
+    changed = changed_on_purpose()
+    assert changed <= set(then), f"listed but not in the golden file: {changed - set(then)}"
+    assert all(name.startswith(("checkup.", "mirror.", "chart.")) for name in CHANGED_ON_PURPOSE_57)  # 57B 〇-8: pages 1 and 2 only
+    kept = [name for name in then if name not in changed]
+    for name in kept:
+        if now[name] != then[name]:
+            print("\n".join(difflib.unified_diff(then[name].splitlines(), now[name].splitlines(), f"golden {name}", f"rendered {name}", lineterm="")))
+    assert [name for name in kept if now[name] != then[name]] == [], "a section differs from tests/golden/ui_english_73022f7.txt (diff printed above)"

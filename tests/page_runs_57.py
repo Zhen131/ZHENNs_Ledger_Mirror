@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import tempfile
+from html import unescape
 from pathlib import Path
 
 from tests import page_runs
@@ -63,7 +64,60 @@ def crowd_side_by_side() -> list[dict]:
     return seen
 
 
-SCENARIOS = {"crowd_side_by_side": crowd_side_by_side}
+DATE = re.compile(r'<td class="lm-date">([^<]*)</td>')
+WORDS = re.compile(r'<td class="lm-words">([^<]*)</td>')
+WHERE = re.compile(r'<p class="lm-pager-where">([^<]*)</p>')
+
+
+def table_seen(at, step: str) -> dict:
+    """What the table's card shows: the page in the page's state, the rows, the pager."""
+    from ledger_mirror.ui.pages import TABLE_PAGE_KEY, TABLE_PICK_KEY
+
+    bodies = [body for body in html_bodies(at._tree) if '<table class="lm-table">' in body or "lm-pager-where" in body]
+    table = next(body for body in bodies if '<table class="lm-table">' in body)
+    prev, following = at.button(key="mirror_table_prev"), at.button(key="mirror_table_next")
+    pick = at.selectbox(key=TABLE_PICK_KEY)
+    return {
+        "step": step, "exception": [str(e.value) for e in at.exception], "page": at.session_state[TABLE_PAGE_KEY],
+        "rows": table.count("<tr>") - 1, "heads": table.count("<th"), "dates": DATE.findall(table), "first": [DATE.findall(table)[0], unescape(WORDS.findall(table)[0])],
+        "where": next(m.group(1) for body in bodies for m in [WHERE.search(body)] if m),
+        "prev": not prev.proto.disabled, "next": not following.proto.disabled, "prev_label": prev.proto.label,
+        "pick": pick.value, "pick_label": pick.proto.label,
+    }
+
+
+def pager() -> list[dict]:
+    """Page 2 without a crowd cache, in Chinese: next, the eight fields, English and back, the last page picked
+    in the box, previous. ``newest`` is the book's newest trade with words, from the trades themselves."""
+    from streamlit.testing.v1 import AppTest
+
+    with tempfile.TemporaryDirectory() as folder:
+        page_runs.stage(Path(folder))
+        data = page_runs.STAGE["data"]
+        spoken = data.trades[data.trades["trade_id"].astype(str).isin(set(data.table.loc[data.table["source"] != "silent", "trade_id"].astype(str)))]
+        newest = spoken.sort_values("moment_utc").iloc[-1]
+        at = AppTest.from_function(mirror_page, default_timeout=60)
+        at.run()
+        steps = [table_seen(at, "start")]
+        at.button(key="mirror_table_next").click().run()
+        steps.append(table_seen(at, "next"))
+        at.toggle[0].set_value(True).run()
+        steps.append(table_seen(at, "eight_fields"))
+        page_runs.STAGE["language"] = "en"  # what the sidebar's switch does: the page runs again in English
+        at.run()
+        steps.append(table_seen(at, "english"))
+        page_runs.STAGE["language"] = "zh-CN"
+        at.run()
+        steps.append(table_seen(at, "back_to_chinese"))
+        at.selectbox(key="mirror_table_pick").set_value(3).run()
+        steps.append(table_seen(at, "picked_last"))
+        at.button(key="mirror_table_prev").click().run()
+        steps.append(table_seen(at, "previous"))
+    steps[0]["newest"] = [str(newest["occurred_at"])[:10], data.notes[str(newest["trade_id"])]["text"]]
+    return steps
+
+
+SCENARIOS = {"crowd_side_by_side": crowd_side_by_side, "pager": pager}
 
 
 def main(argv: list[str]) -> int:

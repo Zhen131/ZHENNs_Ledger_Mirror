@@ -6,6 +6,7 @@ pieces are plain functions tested here; the pages themselves run with AppTest in
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from importlib.util import find_spec
@@ -35,3 +36,118 @@ def test_page_two_puts_the_two_crowd_cards_side_by_side_between_the_chart_and_th
         assert not page["exception"], page
         assert page["titles"] == [t("mirror.quadrants.title"), t("crowd.buy.title"), t("crowd.sell.title"), t("mirror.table.title")]
         assert [[t("crowd.buy.title")], [t("crowd.sell.title")]] in page["rows"]  # one row of two columns, a card in each
+
+
+# ---------------------------------------------------------------- S-2: the table, newest first, 20 to a page
+
+
+@pytest.fixture
+def demo(tmp_path, sample_backup, fake_store):
+    from ledger_mirror.ui.data import load_demo
+    from tests.conftest import SAMPLE, utc
+    from tests.test_ui_data import write_fields
+
+    write_fields(tmp_path / "notes_fields.jsonl", sample_backup)
+    return load_demo(SAMPLE, tmp_path, fields=tmp_path / "notes_fields.jsonl", store=fake_store, now=utc(2026, 9, 19))
+
+
+def golden_sections() -> dict[str, str]:
+    from tests.test_english_golden import GOLDEN, sections
+
+    return sections(GOLDEN.read_text(encoding="utf-8"))
+
+
+def rendered_sections(demo, language: str = "en") -> dict[str, str]:
+    from tests.test_english_golden import render_pages
+
+    return {name: body + "\n" for name, body in render_pages(demo, language)}  # as the golden file writes a section
+
+
+ROW = re.compile(r"<tr>.*?</tr>")
+DATE = re.compile(r'<td class="lm-date">([^<]*)</td>')
+
+
+def test_the_rows_are_newest_first_by_moment_and_by_id_at_the_same_moment():
+    from datetime import datetime, timezone
+
+    import pandas as pd
+
+    from ledger_mirror.mirror import mirror_table
+    from ledger_mirror.schema import NoteFields
+    from ledger_mirror.ui.data import mirror_rows
+
+    at = lambda day, hour: datetime(2026, 1, day, hour, tzinfo=timezone.utc)  # noqa: E731
+    moments = {"b": at(2, 9), "a": at(2, 9), "c": at(1, 23), "d": at(3, 1), "e": at(2, 9)}  # three trades at the same moment
+    scored = pd.DataFrame([
+        {"trade_id": key, "occurred_at": f"{when:%Y-%m-%dT%H:%M:%S}+00:00", "asset_symbol": "BTC", "type": "buy", "has_words": True, "non_decision": False,
+         "score_7d": 0.01, "score_30d": 0.02, "score_90d": 0.03}
+        for key, when in moments.items()
+    ])
+    table = mirror_table(scored, {key: NoteFields.model_validate({"valence": "positive"}) for key in moments}, {})
+    rows = mirror_rows(table, {key: {"text": key, "source": "at_the_time"} for key in moments}, moments=moments)
+    assert list(rows["trade_id"]) == ["d", "a", "b", "e", "c"]
+    assert list(mirror_rows(table.iloc[::-1].reset_index(drop=True), None, moments=moments)["trade_id"]) == ["d", "a", "b", "e", "c"]  # whatever order the table is in
+    # without moments, the table's own order (the moments' order, as trades_frame sorts it) read backwards
+    assert list(mirror_rows(table, None)["trade_id"]) == ["e", "d", "c", "a", "b"]
+
+
+def test_a_page_holds_twenty_rows_and_the_last_one_the_rest(demo):
+    import pandas as pd
+
+    from ledger_mirror.ui.data import TABLE_PAGE_SIZE, mirror_rows, table_page, trade_moments
+
+    rows = mirror_rows(demo.table, demo.notes, moments=trade_moments(demo.trades))
+    assert TABLE_PAGE_SIZE == 20 and len(rows) == 43
+    pieces = [table_page(rows, page) for page in (1, 2, 3)]
+    assert [(len(shown), page, pages) for shown, page, pages in pieces] == [(20, 1, 3), (20, 2, 3), (3, 3, 3)]
+    assert pd.concat([shown for shown, _, _ in pieces]).equals(rows)  # the pages together are the table, each row once
+    assert table_page(rows, 0)[1:] == (1, 3) and table_page(rows, 99)[1:] == (3, 3)  # a page out of range is brought back within
+    empty = rows.iloc[0:0]
+    assert table_page(empty, 5)[1:] == (1, 1) and table_page(empty, 5)[0].empty
+    # the first row is the newest trade with words in the whole book
+    newest = demo.trades[demo.trades["trade_id"].astype(str).isin(set(rows["trade_id"]))].sort_values("moment_utc").iloc[-1]
+    assert rows.iloc[0]["trade_id"] == str(newest["trade_id"]) and rows.iloc[0]["date"] == str(newest["occurred_at"])[:10]
+
+
+@pytest.mark.parametrize("name", ["mirror.table", "mirror.table.all_fields"])
+def test_the_table_sections_hold_the_golden_rows_newest_first(demo, name):
+    """What ``mirror.table`` and ``mirror.table.all_fields`` mean since 57B took them out of the golden comparison:
+    the same head, the very same rows, now newest first; the table section ends with the pager's words."""
+    then, now = golden_sections()[name], rendered_sections(demo)[name]
+    old, new = ROW.findall(then), ROW.findall(now)
+    assert new[0] == old[0] and len(new) == len(old) == 44  # the head row, then the 43 trades with words
+    assert new[1:] == old[:0:-1]  # the golden rows read backwards: the sample's moments are distinct and go with its dates
+    dates = DATE.findall(now)
+    assert dates == sorted(dates, reverse=True) and dates[0] == "2026-09-10"
+    if name == "mirror.table":
+        assert now.endswith("\n".join(["", text("en", "mirror.pager.prev"), '<p class="lm-pager-where">Page 1 of 3</p>', "Next ›", "Go to page", "Page 3", ""]))
+
+
+def test_the_table_head_says_newest_first_twenty_to_a_page(demo):
+    then, now = golden_sections()["mirror.table_head"], rendered_sections(demo)["mirror.table_head"]
+    assert "oldest first" in then and "oldest first" not in now
+    assert "newest first, 20 to a page." in now and now.replace("newest first, 20 to a page.", "oldest first.") == then
+    zh = rendered_sections(demo, "zh-CN")["mirror.table_head"]
+    assert "最新的在前，每页 20 笔。" in zh and "最早" not in zh
+
+
+def test_the_pager_keeps_its_page_through_the_switches():
+    """The page on screen survives the eight-field switch and the language switch; a page is picked in the box too.
+    No Previous on the first page, no Next on the last; 20 rows a page, the last page the rest."""
+    steps = {step["step"]: step for step in run_pages("pager")}
+    newest = steps["start"]["newest"]
+    first = steps["start"]
+    assert (first["page"], first["rows"], first["prev"], first["next"], first["pick"]) == (1, 20, False, True, 1)
+    assert first["first"] == newest and first["where"] == "第 1 页，共 3 页" and first["pick_label"] == "跳到第几页"
+    assert steps["next"]["page"] == 2 and steps["next"]["rows"] == 20 and steps["next"]["prev"] and steps["next"]["next"]
+    assert steps["next"]["dates"][0] <= first["dates"][-1]  # page 2 goes on where page 1 stopped
+    for name in ("eight_fields", "english", "back_to_chinese"):
+        assert steps[name]["page"] == 2 and steps[name]["dates"] == steps["next"]["dates"], name
+    assert steps["eight_fields"]["heads"] == steps["next"]["heads"] + 4  # the switch took, the page stayed
+    assert steps["english"]["where"] == "Page 2 of 3" and steps["english"]["prev_label"] == "‹ Previous"
+    last = steps["picked_last"]
+    assert (last["page"], last["rows"], last["prev"], last["next"], last["pick"]) == (3, 3, True, False, 3)
+    assert steps["previous"]["page"] == 2 and steps["previous"]["dates"] == steps["next"]["dates"]
+    assert all(not step["exception"] for step in steps.values())
+    every = first["dates"] + steps["next"]["dates"] + last["dates"]
+    assert len(every) == 43 and every == sorted(every, reverse=True)

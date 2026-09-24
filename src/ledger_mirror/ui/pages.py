@@ -9,6 +9,7 @@ afterwards reruns the page without asking the model again (53B S-0)."""
 
 from __future__ import annotations
 
+from .data import table_page, trade_moments  # 57B S-2: page 2's table, newest first, a page at a time
 import hashlib
 from datetime import datetime, timezone
 from functools import partial
@@ -62,7 +63,43 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
     with st.container(key="card_table"):
         st.html(components.card_head_for("mirror.table", language))
         all_fields = st.toggle(t("mirror.toggle"), value=False)
-        st.html(components.mirror_table_html(mirror_rows(data.table, data.notes, all_fields, language), all_fields, language))
+        rows = mirror_rows(data.table, data.notes, all_fields, language, moments=trade_moments(data.trades))
+        shown, page, pages = table_page(rows, st.session_state.get(TABLE_PAGE_KEY, 1))
+        st.session_state[TABLE_PAGE_KEY] = page
+        st.html(components.mirror_table_html(shown, all_fields, language))
+        if pages > 1:
+            table_pager(page, pages, language)
+
+
+# ---------------------------------------------------------------- page 2: the table's pager (57B S-2)
+
+# The page of the table on screen. A key of the page's state, not a widget's: the eight-field switch, the language
+# switch and a visit to another page all rerun the page, and none of them takes the table back to its first page.
+TABLE_PAGE_KEY = "mirror_table_page"
+TABLE_PICK_KEY = "mirror_table_pick"  # the small box that picks a page directly
+
+
+def _turn(step: int, pages: int) -> None:
+    st.session_state[TABLE_PAGE_KEY] = min(max(st.session_state.get(TABLE_PAGE_KEY, 1) + step, 1), pages)
+
+
+def _pick() -> None:
+    st.session_state[TABLE_PAGE_KEY] = st.session_state[TABLE_PICK_KEY]
+
+
+def table_pager(page: int, pages: int, language: str) -> None:
+    """Under the table: ‹ Previous · Page 3 of 60 · Next › · a box to pick a page. No Previous on the first page,
+    no Next on the last."""
+    t = translator(language)
+    prev_col, where_col, next_col, _, pick_col = st.columns([1.1, 1.5, 1.1, 3.2, 1.3], vertical_alignment="center")
+    prev_col.button(t("mirror.pager.prev"), key="mirror_table_prev", disabled=page <= 1, on_click=_turn, args=(-1, pages))
+    where_col.html(components.pager_where(page, pages, language))
+    next_col.button(t("mirror.pager.next"), key="mirror_table_next", disabled=page >= pages, on_click=_turn, args=(1, pages))
+    st.session_state[TABLE_PICK_KEY] = page  # the box shows the page on screen, however it was reached
+    pick_col.selectbox(
+        t("mirror.pager.jump"), list(range(1, pages + 1)), format_func=lambda n: t("mirror.pager.option", page=n), key=TABLE_PICK_KEY,
+        on_change=_pick, label_visibility="collapsed",
+    )
 
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:

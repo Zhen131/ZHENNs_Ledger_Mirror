@@ -197,6 +197,11 @@ def mirror_table_html(rows: pd.DataFrame, all_fields: bool = False, language: st
     return f'<div style="overflow-x:auto"><table class="lm-table">{head}{"".join(body)}</table></div>'
 
 
+def pager_where(page: int, pages: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """Between the table's two buttons (57B S-2): ``Page 3 of 60``."""
+    return f'<p class="lm-pager-where">{escape(text(language, "mirror.pager.where", page=page, pages=pages))}</p>'
+
+
 def field_rows_html(rows: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
     t = translator(language)
     body = "".join(

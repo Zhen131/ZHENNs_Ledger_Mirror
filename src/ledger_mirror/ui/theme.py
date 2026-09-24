@@ -115,6 +115,9 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-metric .lm-metric-sub {{ font-size: 12px; color: {MUTED}; margin-top: 6px; }}
 .lm-metric-value.lm-small {{ font-size: 20px; }}
 
+/* ---- page 2's table: the words between the pager's two buttons (57B S-2) ---- */
+.lm-pager-where {{ font-size: 13px; color: {MUTED}; margin: 0; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }}
+
 /* ---- pills and status dots ---- */
 .lm-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }}
 .lm-pill-buy {{ color: {SUCCESS}; background: {SUCCESS_SOFT}; }}

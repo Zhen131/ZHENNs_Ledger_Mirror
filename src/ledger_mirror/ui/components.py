@@ -448,7 +448,9 @@ def crowd_card(rows: list[dict], kind: str, last, days: int, language: str = DEF
             f"<td class=\"lm-num\">{share}</td>{_score_cell(math.nan if row['mean'] is None else row['mean'], percent(row['mean']))}</tr>"
         )
     table = f'<table class="lm-table lm-crowd-table">{head}{"".join(body)}</table>'
-    return card_for(f"crowd.{kind}", table, language, last=last.isoformat(), days=days)
+    # 57B S-4: a shorter subtitle; where the index comes from and how far the cache goes sit behind the ⓘ
+    info = info_tip([(None, t("mirror.crowd.info", last=last.isoformat()))], "right", language)
+    return f'<div class="lm-card">{card_head_info(t(f"crowd.{kind}.title"), t(f"crowd.{kind}.sub", days=days), info)}<div style="margin-top:14px">{table}</div></div>'
 
 
 def with_crowd(rows: pd.DataFrame, moments: list, index, language: str = DEFAULT_LANGUAGE) -> pd.DataFrame:

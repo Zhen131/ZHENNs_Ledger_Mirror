@@ -210,3 +210,54 @@ def test_the_statisticians_n_is_no_longer_the_same_in_every_language():
 
     assert set(SAME_IN_EVERY_LANGUAGE) == {"sidebar.title", "app.title"}
     assert text("en", "chart.quadrants.count", n=117) == "117 trades" and text("zh-CN", "chart.quadrants.count", n=117) == "117 笔"
+
+
+# ---------------------------------------------------------------- S-4: the crowd's two cards, said shorter
+
+
+@pytest.fixture
+def crowd_demo(tmp_path, sample_backup, fake_store):
+    from ledger_mirror.ui.data import load_demo
+    from tests.conftest import SAMPLE
+    from tests.test_crowd_data import write_made_up_cache
+    from tests.test_journal import JOURNAL, JOURNAL_FIELDS
+    from tests.test_no_journal_golden import FIXED_NOW
+    from tests.test_ui_data import write_fields
+
+    write_fields(tmp_path / "notes_fields.jsonl", sample_backup)
+    write_made_up_cache(tmp_path, FIXED_NOW.date())
+    return load_demo(SAMPLE, tmp_path, fields=tmp_path / "notes_fields.jsonl", store=fake_store, now=FIXED_NOW, journal=JOURNAL, journal_fields=JOURNAL_FIELDS)
+
+
+# the Chinese subtitles 54B wrote, for the length comparison
+SUBS_54 = {
+    "buy": "你的每一笔买入，按那天（UTC）的人群情绪分档；指数来自 alternative.me 的加密货币恐惧贪婪指数，缓存到 {last}。看 {days} 天成绩，对 = 大于零。只报数，不下结论、不亮灯。",
+    "sell": "你的每一笔卖出，按那天（UTC）的人群情绪分档；指数来自 alternative.me 的加密货币恐惧贪婪指数，缓存到 {last}。看 {days} 天成绩，对 = 大于零。只报数，不下结论、不亮灯。",
+}
+
+
+@pytest.mark.parametrize("kind", ["buy", "sell"])
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_the_crowd_cards_say_it_shorter_and_keep_the_source_behind_the_info(crowd_demo, kind, language):
+    from ledger_mirror.ui import components
+    from ledger_mirror.ui.data import crowd_rows
+
+    t = lambda key, **values: text(language, key, **values)  # noqa: E731
+    card = components.crowd_card(crowd_rows(crowd_demo.table, crowd_demo.crowd_trades, kind), kind, crowd_demo.crowd.last, 30, language)
+    title, sub = t(f"crowd.{kind}.title"), t(f"crowd.{kind}.sub", days=30)
+    assert card.startswith(f'<div class="lm-card"><p class="lm-card-title">{title}</p><span class="lm-info lm-info-right" tabindex="0"')
+    info = re.search(r'<span class="lm-info-box" role="tooltip">(.*?)</span></span>', card).group(1)
+    assert "alternative.me" in info and "2026-09-19" in info and "UTC" in info
+    assert f'<p class="lm-card-sub">{sub.replace("&", "&amp;")}</p>' in card
+    assert "alternative.me" not in sub and "2026" not in sub and "{last}" not in raw_value(language, f"crowd.{kind}.sub")
+    if language == "zh-CN":
+        assert len(sub) < len(SUBS_54[kind].format(last="2026-09-19", days=30)) and "看 30 天成绩" in sub
+    # the table is the one 54B drew: every level, the usual, the days without an index
+    table = card[card.index('<table class="lm-table lm-crowd-table">'):]
+    assert table.count("<tr") == 8 and t("crowd.row.usual") in table and t("crowd.row.missing") in table
+
+
+def raw_value(language: str, key: str) -> str:
+    from ledger_mirror.i18n import TABLES
+
+    return TABLES[language][key]

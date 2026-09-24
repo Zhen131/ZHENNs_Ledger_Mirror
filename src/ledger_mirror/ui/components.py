@@ -117,15 +117,16 @@ def card_for(area: str, body: str, language: str = DEFAULT_LANGUAGE, **values: o
 # ---------------------------------------------------------------- the ⓘ on pages 1 and 2 (57B)
 
 
-def info_tip(rows: list[tuple[str | None, str]], opens: str = "right", language: str = DEFAULT_LANGUAGE) -> str:
+def info_tip(rows: list[tuple[str | None, str]], place: str = "title", language: str = DEFAULT_LANGUAGE) -> str:
     """A small round ⓘ; resting the mouse on it, or reaching it with the keyboard, opens a box of ``rows``: each a
-    name in bold (or None) and its text. Plain CSS (``.lm-info`` in theme.CSS), no script. ``opens`` is the side the
-    box grows to: ``right`` from a mark after a title, ``left`` from a mark in a card's top-right corner."""
+    name in bold (or None) and its text. Plain CSS (``.lm-info`` in theme.CSS), no script. ``place`` is ``title`` for a
+    mark right after a card's title, ``corner`` for a mark in a card's top-right corner. Either way the box opens
+    across the card that holds the mark, so it never leaves the card, nor the screen on a phone."""
     items = "".join(
         '<span class="lm-info-row">' + (f"<strong>{escape(name)}</strong>" if name else "") + f"{escape(value)}</span>" for name, value in rows
     )
     return (
-        f'<span class="lm-info lm-info-{opens}" tabindex="0" aria-label="{escape(text(language, "info.label"))}">'
+        f'<span class="lm-info lm-info-{place}" tabindex="0" aria-label="{escape(text(language, "info.label"))}">'
         f'<span class="lm-info-mark" aria-hidden="true">i</span><span class="lm-info-box" role="tooltip">{items}</span></span>'
     )
 
@@ -138,14 +139,15 @@ def card_head_info(title: str, sub: str | None, info: str) -> str:
 def quadrants_head(excluded: int, language: str = DEFAULT_LANGUAGE) -> str:
     """The head of page 2's mood chart (57B S-3): the plain title and subtitle, the ⓘ with the literature's terms."""
     t = translator(language)
-    info = info_tip([(None, t("mirror.quadrants.info"))], "right", language)
+    info = info_tip([(None, t("mirror.quadrants.info"))], "title", language)
     return card_head_info(t("mirror.quadrants.title"), t("mirror.quadrants.sub", excluded=excluded), info)
 
 
 def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
     """The six check-up cards (57B S-5): the key; the question for a title; the academic name in small grey
-    print; the reading; the reading in everyday words; how many it rests on, the status dot and word. In the
-    top-right corner an ⓘ: the academic name, the source, how it is worked out (the old subline), how to read it."""
+    print; the reading; the reading in everyday words; how many it rests on, the status dot and word. First in the
+    card, floated to its top-right corner, an ⓘ: the academic name, the source, how it is worked out (the old
+    subline), how to read it."""
     t = translator(language)
     parts = []
     for item in cards:
@@ -156,10 +158,10 @@ def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
         info = info_tip(
             [(t("indicator.info.academic"), item["name"]), (t("indicator.info.source"), item["reference"]),
              (t("indicator.info.how"), item["how"]), (t("indicator.info.read"), item["read"])],
-            "left", language,
+            "corner", language,
         )
         parts.append(
-            '<div class="lm-card lm-metric lm-indicator">'
+            f'<div class="lm-card lm-metric lm-indicator">{info}'
             f'<div class="lm-eyebrow">{escape(item["key"])}</div>'
             f'<div class="lm-indicator-question">{escape(item["question"])}</div>'
             f'<div class="lm-indicator-academic">{escape(item["academic"])}</div>'
@@ -167,7 +169,7 @@ def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
             f'<div class="lm-indicator-plain">{escape(item["plain"])}</div>'
             f'<div class="lm-card-foot"><span>{escape(item["n_line"])}</span>'
             f'<span title="{note}"><span class="lm-dot {dot}"></span>{escape(status_word)}</span></div>'
-            f"{info}</div>"
+            "</div>"
         )
     return f'<div class="lm-grid lm-grid-3">{"".join(parts)}</div>'
 
@@ -464,7 +466,7 @@ def crowd_card(rows: list[dict], kind: str, last, days: int, language: str = DEF
         )
     table = f'<table class="lm-table lm-crowd-table">{head}{"".join(body)}</table>'
     # 57B S-4: a shorter subtitle; where the index comes from and how far the cache goes sit behind the ⓘ
-    info = info_tip([(None, t("mirror.crowd.info", last=last.isoformat()))], "right", language)
+    info = info_tip([(None, t("mirror.crowd.info", last=last.isoformat()))], "title", language)
     return f'<div class="lm-card">{card_head_info(t(f"crowd.{kind}.title"), t(f"crowd.{kind}.sub", days=days), info)}<div style="margin-top:14px">{table}</div></div>'
 
 

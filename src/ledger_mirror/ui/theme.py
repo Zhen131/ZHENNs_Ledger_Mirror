@@ -119,30 +119,29 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-pager-where {{ font-size: 13px; color: {MUTED}; margin: 0; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }}
 
 /* ---- the ⓘ on pages 1 and 2 (57B): a small round mark; resting the mouse on it, or reaching it with the
-   keyboard, opens a box. Plain CSS, no script. After a title it sits on the title's line; the box grows to the
-   right (lm-info-right) or, from a card's top-right corner, to the left (lm-info-left) ---- */
+   keyboard, opens a box. Plain CSS, no script. The box opens across the element that holds the mark (the card, or
+   the block the card's head is in), under the mark, so it never leaves the card nor, on a phone, the screen ---- */
 .lm-card-title:has(+ .lm-info) {{ display: inline-block; vertical-align: middle; }}
-.lm-info {{ position: relative; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; flex: none;
-  width: 18px; height: 18px; margin-left: 8px; border: 1px solid {BORDER_STRONG}; border-radius: 50%; background: {SURFACE};
-  color: {MUTED}; font-size: 11px; font-weight: 700; line-height: 1; cursor: help; outline: none; }}
+.lm-card:has(> .lm-info), [data-testid="stHtml"]:has(> .lm-info) {{ position: relative; }}
+.lm-info {{ display: inline-block; vertical-align: middle; box-sizing: border-box; width: 18px; height: 18px; margin-left: 8px;
+  border: 1px solid {BORDER_STRONG}; border-radius: 50%; background: {SURFACE}; color: {MUTED}; text-align: center;
+  font-size: 11px; font-weight: 700; line-height: 16px; cursor: help; outline: none; }}
 .lm-info:hover, .lm-info:focus, .lm-info:focus-within {{ color: {ACCENT_STRONG}; border-color: {ACCENT}; }}
 .lm-info:focus-visible {{ box-shadow: 0 0 0 3px {ACCENT_SOFT}; }}
-.lm-info-box {{ display: none; position: absolute; top: calc(100% + 8px); z-index: 1000; width: 320px; max-width: 78vw; box-sizing: border-box;
-  padding: 12px 14px; background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 12px; box-shadow: {SHADOW_SOFT};
-  color: {INK}; font-size: 12.5px; font-weight: 400; line-height: 1.55; text-align: left; white-space: normal; letter-spacing: normal;
-  text-transform: none; cursor: auto; }}
+.lm-info-box {{ display: none; position: absolute; left: 16px; right: 16px; z-index: 1000; max-width: 560px; margin-top: 8px;
+  box-sizing: border-box; padding: 12px 14px; background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 12px;
+  box-shadow: {SHADOW_SOFT}; color: {INK}; font-size: 12.5px; font-weight: 400; line-height: 1.55; text-align: left;
+  white-space: normal; letter-spacing: normal; text-transform: none; cursor: auto; }}
 .lm-info-box::before {{ content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }}
-.lm-info-right .lm-info-box {{ left: -10px; }}
-.lm-info-left .lm-info-box {{ right: -10px; }}
 .lm-info:hover .lm-info-box, .lm-info:focus .lm-info-box, .lm-info:focus-within .lm-info-box {{ display: block; }}
 .lm-info-row {{ display: block; margin: 0 0 6px 0; }}
 .lm-info-row:last-child {{ margin-bottom: 0; }}
 .lm-info-row strong {{ font-weight: 600; color: {MUTED}; margin-right: 6px; }}
 
 /* ---- page 1's six cards said plainly (57B S-5): the question, the academic name, the plain reading; the ⓘ in the corner ---- */
-.lm-indicator {{ position: relative; }}
-.lm-indicator > .lm-info {{ position: absolute; top: 18px; right: 18px; margin: 0; }}
-.lm-indicator-question {{ font-size: 16px; font-weight: 700; color: {INK}; line-height: 1.35; margin: 6px 26px 0 0; }}
+.lm-indicator > .lm-info {{ float: right; margin: 0 0 0 8px; }}
+.lm-indicator > .lm-info .lm-info-box {{ top: 46px; margin-top: 0; }}
+.lm-indicator-question {{ font-size: 16px; font-weight: 700; color: {INK}; line-height: 1.35; margin-top: 6px; }}
 .lm-indicator-academic {{ font-size: 12px; color: {MUTED}; margin-top: 3px; }}
 .lm-indicator-plain {{ font-size: 13px; color: {INK}; line-height: 1.55; margin-top: 8px; }}
 

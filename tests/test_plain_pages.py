@@ -191,7 +191,7 @@ def test_the_chart_section_now_names_the_mood_in_its_tooltip(demo):
 def test_the_mood_chart_head_says_what_a_score_is_and_hides_the_literature_in_the_info(demo, language):
     now = rendered_sections(demo, language)["mirror.quadrants_head"]
     t = lambda key, **values: text(language, key, **values)  # noqa: E731
-    assert now.startswith(f'<p class="lm-card-title">{t("mirror.quadrants.title")}</p><span class="lm-info lm-info-right" tabindex="0"')
+    assert now.startswith(f'<p class="lm-card-title">{t("mirror.quadrants.title")}</p><span class="lm-info lm-info-title" tabindex="0"')
     assert now.endswith(f'<p class="lm-card-sub">{t("mirror.quadrants.sub", excluded=39)}</p>\n')  # 43 trades with words, 4 in the groups
     assert f'<span class="lm-info-box" role="tooltip"><span class="lm-info-row">{t("mirror.quadrants.info")}</span></span>' in now
     assert "valence" in t("mirror.quadrants.info") and "arousal" in t("mirror.quadrants.info")
@@ -245,7 +245,7 @@ def test_the_crowd_cards_say_it_shorter_and_keep_the_source_behind_the_info(crow
     t = lambda key, **values: text(language, key, **values)  # noqa: E731
     card = components.crowd_card(crowd_rows(crowd_demo.table, crowd_demo.crowd_trades, kind), kind, crowd_demo.crowd.last, 30, language)
     title, sub = t(f"crowd.{kind}.title"), t(f"crowd.{kind}.sub", days=30)
-    assert card.startswith(f'<div class="lm-card"><p class="lm-card-title">{title}</p><span class="lm-info lm-info-right" tabindex="0"')
+    assert card.startswith(f'<div class="lm-card"><p class="lm-card-title">{title}</p><span class="lm-info lm-info-title" tabindex="0"')
     info = re.search(r'<span class="lm-info-box" role="tooltip">(.*?)</span></span>', card).group(1)
     assert "alternative.me" in info and "2026-09-19" in info and "UTC" in info
     assert f'<p class="lm-card-sub">{sub.replace("&", "&amp;")}</p>' in card
@@ -273,7 +273,7 @@ QUESTIONS = {
 }
 ACADEMIC = {"zh-CN": ("学术名：", ["处置效应", "月换手率", "追高", "亏了之后加码", "排名效应", "回购效应"]),
             "en": ("In the literature: ", ["disposition effect", "monthly turnover", "chasing", "adding after a loss", "rank effect", "repurchase after a sale"])}
-CARD = re.compile(r'<div class="lm-card lm-metric lm-indicator">(.*?</span></span></span>)</div>')  # a card ends with its ⓘ
+CARD_START = '<div class="lm-card lm-metric lm-indicator">'
 
 
 @pytest.mark.parametrize("language", ["zh-CN", "en"])
@@ -283,17 +283,18 @@ def test_the_six_cards_ask_a_question_name_the_literature_in_small_print_and_kee
     t = lambda key, **values: text(language, key, **values)  # noqa: E731
     cards = checkup_cards(demo.indicators, language)
     grid = rendered_sections(demo, language)["checkup.indicator_grid"]
-    pieces = CARD.findall(grid)
+    pieces = grid.split(CARD_START)[1:]
     assert len(pieces) == 6 and [c["question"] for c in cards] == QUESTIONS[language]
     prefix, names = ACADEMIC[language]
     for card, piece, name in zip(cards, pieces, names):
         esc = lambda value: value.replace("&", "&amp;")  # noqa: E731
-        assert piece.startswith(f'<div class="lm-eyebrow">{card["key"]}</div><div class="lm-indicator-question">{card["question"]}</div>'
-                                f'<div class="lm-indicator-academic">{prefix}{name}</div><div class="lm-metric-value')
+        assert piece.startswith('<span class="lm-info lm-info-corner" tabindex="0"')  # the ⓘ first, floated to the top-right corner
+        info, body = piece.split("</span></span></span>", 1)
+        assert body.startswith(f'<div class="lm-eyebrow">{card["key"]}</div><div class="lm-indicator-question">{card["question"]}</div>'
+                               f'<div class="lm-indicator-academic">{prefix}{name}</div><div class="lm-metric-value')
         assert f'>{card["reading"]}</div><div class="lm-indicator-plain">{esc(card["plain"])}</div>' in piece
         assert f'<span>{card["n_line"]}</span>' in piece and str(card["n"]) in card["n_line"]
-        info = piece[piece.index('<span class="lm-info lm-info-left" tabindex="0"'):]
-        rows = re.findall(r'<span class="lm-info-row"><strong>([^<]*)</strong>([^<]*)</span>', info)
+        rows = re.findall(r'<span class="lm-info-row"><strong>([^<]*)</strong>([^<]*)(?:</span>|$)', info)
         assert rows == [(t("indicator.info.academic"), name), (t("indicator.info.source"), esc(card["reference"])),
                         (t("indicator.info.how"), esc(card["subline"])), (t("indicator.info.read"), t(f"indicator.{card['key']}.read"))]
         assert card["how"] == card["subline"]  # the old line, word for word, now behind the ⓘ

@@ -113,14 +113,17 @@ def test_the_diarys_sentence_counts_entries_and_says_had_you_acted():
 @pytest.mark.parametrize("language", ["zh-CN", "en"])
 def test_the_info_mark_explains_the_draw_and_opens_on_hover_or_focus_in_css_alone(language):
     html = components.how_judged("buy", language)
-    assert html.startswith(f'<span class="lm-how" tabindex="0" role="button" aria-label="{text(language, "plain.how.label")}">ⓘ<span class="lm-how-tip" role="tooltip">')
+    # 55B 第五节 S-10: the very mark of pages 1 and 2 (57's ``info_tip``), the note unchanged
+    assert html.startswith(f'<span class="lm-info lm-info-title" tabindex="0" aria-label="{text(language, "info.label")}"><span class="lm-info-mark" aria-hidden="true">i</span><span class="lm-info-box" role="tooltip">')
+    note = text(language, "plain.how.text", kind=text(language, "verdict.kind.buy"), draws=2000, tail="2.5%")
+    assert html == components.info_tip([(None, note)], "title", language)
     assert "2000" in html and "2.5%" in html and "<script" not in html
     if language == "zh-CN":
         assert "从你平时所有的买入里，随机抽同样多笔，抽 2000 次" in html and "置换检验" in html and "蒙特卡洛" in html
     from ledger_mirror.ui.theme import CSS
 
-    assert ".lm-how:hover .lm-how-tip, .lm-how:focus .lm-how-tip, .lm-how:focus-within .lm-how-tip { display: block; }" in CSS
-    assert ".lm-how-tip { display: none; position: absolute;" in CSS
+    assert ".lm-info:hover .lm-info-box, .lm-info:focus .lm-info-box, .lm-info:focus-within .lm-info-box { display: block; }" in CSS
+    assert ".lm-info-box { display: none; position: absolute;" in CSS and "lm-how" not in CSS
 
 
 # ---------------------------------------------------------------- P-5: the small tables

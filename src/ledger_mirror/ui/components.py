@@ -357,13 +357,12 @@ def conclusion(light, area: str = "look", language: str = DEFAULT_LANGUAGE) -> s
 
 
 def how_judged(kind: str, language: str = DEFAULT_LANGUAGE) -> str:
-    """55B S-4: the small ⓘ by the main light. Its note opens on hover or keyboard focus, in CSS alone (``theme``)."""
+    """55B S-4: the small ⓘ by the main light; since the 9-24 patch (第五节 S-10) the very mark of pages 1 and 2
+    (``info_tip``): its box opens across the light's card, on hover or keyboard focus, in CSS alone."""
     from ..verdict import DRAWS, TAIL
 
     t = translator(language)
-    note = t("plain.how.text", kind=t(f"verdict.kind.{kind}"), draws=DRAWS, tail=f"{TAIL * 100:g}%")
-    return (f'<span class="lm-how" tabindex="0" role="button" aria-label="{escape(t("plain.how.label"))}">ⓘ'
-            f'<span class="lm-how-tip" role="tooltip">{escape(note)}</span></span>')
+    return info_tip([(None, t("plain.how.text", kind=t(f"verdict.kind.{kind}"), draws=DRAWS, tail=f"{TAIL * 100:g}%"))], "title", language)
 
 
 def light_card(light, language: str = DEFAULT_LANGUAGE) -> str:

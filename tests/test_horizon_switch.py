@@ -220,10 +220,13 @@ def test_the_small_tables_scroll_inside_their_card_on_a_phone(monkeypatch):
     assert ".lm-plain-wrap { overflow-x: auto; }" in CSS
 
 
-def test_on_a_phone_the_info_note_opens_across_the_light_card():
-    """At 375 wide the note, centred on the ⓘ at a line's start, began 79 px off the screen (56B S-4)."""
+def test_on_a_phone_the_info_note_opens_across_the_light_card(monkeypatch):
+    """At 375 wide the note, centred on the ⓘ at a line's start, began 79 px off the screen (56B S-4). Since the 9-24
+    patch (55B 第五节 S-10) the mark is pages 1 and 2's: its box opens across the card that holds it, at every width."""
     from ledger_mirror.ui.theme import CSS
 
-    phone = CSS[CSS.index("@media (max-width: 720px) {\n  .lm-light-card"):]
-    assert ".lm-light-card .lm-how { position: static; }" in phone
-    assert ".lm-light-card .lm-how-tip { left: 12px; right: 12px; top: auto; width: auto; max-width: none; transform: none; align-self: flex-start; margin-top: 32px; }" in phone
+    result = look(monkeypatch, {"valence": "positive", "intent": "buy"}, _table_51d())
+    card = components.look_result_html(result, "zh-CN")[0]
+    assert card.startswith('<div class="lm-card lm-light-card"><div class="lm-light ') and '</div><span class="lm-info lm-info-title" tabindex="0"' in card  # the card holds the mark
+    assert ".lm-card:has(> .lm-info), [data-testid=\"stHtml\"]:has(> .lm-info) { position: relative; }" in CSS
+    assert ".lm-info-box { display: none; position: absolute; left: 16px; right: 16px; z-index: 1000; max-width: 560px;" in CSS

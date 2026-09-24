@@ -47,7 +47,7 @@ CHANGED_ON_PURPOSE_57 = {
 # 55B 第五节 (the 9-24 patch): the scripted model's paragraph loses its "3" — the model may write no number (S-8).
 CHANGED_ON_PURPOSE_55P = (
     "cli.look.diary",  # S-8: `look` prints the scripted paragraph, now without its number
-    "page3.zh-CN.overview",  # S-8: the model's paragraph on page 3, the same sentence without its number
+    "page3.zh-CN.overview",  # S-8: the model's paragraph on page 3, the same sentence without its number; S-10: the light's ⓘ is pages 1 and 2's
     "page3.zh-CN.first_trade",
     "page3.zh-CN.first_diary_entry",
     "page3.en.overview",
@@ -141,7 +141,7 @@ def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_plain_pie
     old_light = body(then[index_of(then, '<div class="lm-card lm-light-card">')])
     new_light = body(now[order[1]])
     assert old_light.endswith("</div></div>") and new_light.startswith(old_light[: -len("</div>")])
-    assert 'class="lm-how" tabindex="0"' in new_light and f'<p class="lm-conclusion">{t("plain.too_few.buy", days=30, due=3)}</p>' in new_light
+    assert 'class="lm-info lm-info-title" tabindex="0"' in new_light and f'<p class="lm-conclusion">{t("plain.too_few.buy", days=30, due=3)}</p>' in new_light  # the ⓘ: pages 1 and 2's since 第五节 S-10
 
     # the model's paragraph is 53's accent card, byte for byte, right under its title — with the scripted draft that
     # carries no number since the 9-24 patch (55B 第五节 S-8)

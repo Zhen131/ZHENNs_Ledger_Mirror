@@ -190,14 +190,6 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-light-card {{ display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }}
 .lm-conclusion {{ flex-basis: 100%; font-size: 15px; line-height: 1.6; color: {INK}; margin: 12px 0 0 0; }}
 .lm-card .lm-light + .lm-conclusion {{ margin-top: 10px; }}
-.lm-how {{ position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
-  font-size: 15px; line-height: 1; color: {MUTED}; cursor: help; outline: none; }}
-.lm-how:hover, .lm-how:focus {{ color: {ACCENT_STRONG}; background: {ACCENT_SOFT}; }}
-.lm-how:focus-visible {{ box-shadow: 0 0 0 2px {ACCENT}; }}
-.lm-how-tip {{ display: none; position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 340px; max-width: 80vw; z-index: 1000;
-  background: {INK}; color: {SHELL}; font-size: 12.5px; font-weight: 400; line-height: 1.6; text-align: left; white-space: normal;
-  padding: 10px 14px; border-radius: 12px; box-shadow: {SHADOW_SOFT}; }}
-.lm-how:hover .lm-how-tip, .lm-how:focus .lm-how-tip, .lm-how:focus-within .lm-how-tip {{ display: block; }}
 .lm-plain-line {{ font-size: 13.5px; color: {INK}; line-height: 1.6; margin: 0 0 8px 0; }}
 .lm-plain-kind {{ font-size: 13px; font-weight: 700; color: {INK}; margin: 14px 0 2px 0; }}
 .lm-plain-table td {{ padding: 8px 6px; }}
@@ -213,12 +205,6 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 [class*="st-key-kline_asset_"] [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap; row-gap: 6px; }}
 /* on a phone 55's small tables are wider than their card: they scroll inside it, the page does not */
 .lm-plain-wrap {{ overflow-x: auto; }}
-/* on a phone the light's ⓘ sits at a line's start, and its note, centred on it, ran off the left edge: it opens across the card instead */
-@media (max-width: 720px) {{
-  .lm-light-card {{ position: relative; }}
-  .lm-light-card .lm-how {{ position: static; }}
-  .lm-light-card .lm-how-tip {{ left: 12px; right: 12px; top: auto; width: auto; max-width: none; transform: none; align-self: flex-start; margin-top: 32px; }}
-}}
 
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};

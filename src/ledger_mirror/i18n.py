@@ -353,6 +353,12 @@ EN: dict[str, str] = {
     "plain.raw.title": "The raw records (for those who know the trade)",
     "plain.model.title": "What the local model makes of it",
     "plain.model.fallback": "This time the model's words did not pass the checks, so here is what the program wrote instead:",
+    # ---- page 3's horizon switch (56B)
+    "horizon.label": "How far ahead",
+    "horizon.option": "{days}-day",
+    "horizon.option_yours": "{days}-day · your sentence",
+    "horizon.limit": "Long-term holders look a year or two ahead; this prototype scores up to 120 days (about 4 months).",
+    "horizon.paragraph": "The paragraph above speaks of {said} days (your sentence's horizon); you are now looking at {days} days.",
     # ---- the diary (52B S-4): entries written without an order, their own block after the light
     "journal.none": "Diary entries written without an order that read like this: none.",
     "journal.few": "Diary entries written without an order that read like this: {n} (matched on {fields}), on {dates}. Fewer than {min_group}: too few to average, so no scores are given.",
@@ -687,6 +693,12 @@ ZH: dict[str, str] = {
     "plain.raw.title": "原始记录（给懂行的人看）",
     "plain.model.title": "本机模型读完后的话",
     "plain.model.fallback": "这次模型写的话没通过检查，换成程序写的：",
+    # ---- page 3's horizon switch (56B)
+    "horizon.label": "看多久以后",
+    "horizon.option": "{days} 天",
+    "horizon.option_yours": "{days} 天 · 你那句话",
+    "horizon.limit": "长线要看一两年；这个原型最长算到 120 天（约 4 个月）。",
+    "horizon.paragraph": "上面这段话说的是 {said} 天（你那句话的期限）；现在看的是 {days} 天。",
     # ---- the diary (52B S-4)
     "journal.none": "只写没下单的日记里，像这样的：没有。",
     "journal.few": "只写没下单的日记里，像这样的有 {n} 条（按 {fields} 匹配），日期 {dates}。不足 {min_group} 条：太少，不算平均，所以不给成绩。",

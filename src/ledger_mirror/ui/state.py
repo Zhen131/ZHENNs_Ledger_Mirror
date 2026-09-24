@@ -43,6 +43,21 @@ def remembered_look(state: MutableMapping, thought: str, pressed: bool, language
     return results[here]
 
 
+# ---------------------------------------------------------------- the horizon picked on page 3 (56B S-2)
+
+HORIZON_KEY = "look_horizon"  # session state: (sentence, backup) → the horizon picked for that sentence's look
+
+
+def picked_days(state: MutableMapping, shown: tuple, default: int) -> int:
+    """The horizon to show for the look on screen: the one picked for its sentence and backup — whatever the
+    language, so a language switch keeps it — or the look's own when none was picked (a new sentence starts there)."""
+    return state.get(HORIZON_KEY, {}).get((shown[0], shown[2]), default)
+
+
+def pick_days(state: MutableMapping, shown: tuple, days: int) -> None:
+    state.setdefault(HORIZON_KEY, {})[(shown[0], shown[2])] = days
+
+
 # ---------------------------------------------------------------- the K-line chart and the list (53B S-3, S-4)
 
 CHART_KEY = "kline_state"  # session state: the ChartState of the look on screen

@@ -23,6 +23,7 @@ from . import charts, components, kline
 from .data import CROWD_HORIZON, DemoData, LookError, Moments, checkup_cards, crowd_rows, checkup_details, headline_counts, mirror_rows, quadrant_frame, run_look
 from .kline import asset_counts
 from .state import AROUND, LISTS, OVERVIEW, SHOWN_KEY, THOUGHT_KEY, ChartState, chart_state, listed, remembered_look
+from .state import pick_days, picked_days
 
 LIST_ROWS = 9  # more rows than this: the list keeps a fixed height and scrolls
 LIST_HEIGHT = 360
@@ -65,9 +66,11 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
 
 def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LANGUAGE, backup: str = "") -> None:
     """Top to bottom (55B): the input; what the sentence was read as; the main light with its ⓘ and the program's
-    sentence; the K-line chart; the similar moments' list; the small tables, the trades' and the diary's; the model's
-    paragraph under its title (the program's sentences when it fell back to the template); then, folded away, the
-    raw records — the fields, the facts, the diary's card as before (and the template's paragraph when it was used)."""
+    sentence; the horizon buttons (56B); the K-line chart; the similar moments' list; the small tables, the trades'
+    and the diary's; the model's paragraph under its title (the program's sentences when it fell back to the
+    template); then, folded away, the raw records — the fields, the facts, the diary's card as before (and the
+    template's paragraph when it was used). The light, the tables, the chart's marks and the list follow the picked
+    horizon (every one was computed with the look); what the sentence was read as and the paragraph do not."""
     t = translator(language)
     st.html(components.page_head(t("nav.look"), language))
     with st.container(key="card_look"):
@@ -90,6 +93,13 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
     pieces = components.look_result_html(result, language)  # the main light, fields, facts, the diary (if given), the paragraph
     light = pieces.pop(0) if result.light is not None else None
     fields, rest = pieces[0], pieces[1:]
+    default = result.light.days if result.light is not None else None
+    days = picked_days(st.session_state, st.session_state[SHOWN_KEY], default)
+    view = result.views.get(days) if result.views else None
+    if view is None:
+        days = default
+    elif days != default:
+        light = components.light_card(view.light, language)  # the picked horizon's light; the default one is the piece as it was
     st.html(components.reading_html(result, language))
     if light is not None and data.crowd is not None:  # the crowd's mood by the main light (54B); without a cache, the page is 53's
         light_col, crowd_col = st.columns([5, 1.6], vertical_alignment="center")
@@ -97,21 +107,52 @@ def page_look(data: DemoData, model_name: str | None, language: str = DEFAULT_LA
         crowd_col.html(components.crowd_tag(data.crowd.latest(), data.now.astimezone(timezone.utc).date(), language))
     elif light is not None:
         st.html(light)
-    if result.moments is not None:
+    if view is not None:
+        horizon_switch(st.session_state[SHOWN_KEY], default, days, language)
+    moments = view.moments if view is not None else result.moments
+    if moments is not None:
         chart = chart_state(st.session_state, st.session_state[SHOWN_KEY], result)
         look_id = hashlib.sha1(repr(chart.look).encode("utf-8")).hexdigest()[:10]
-        look_chart(data, result.moments, chart, look_id, language)
-        look_list(result.moments, chart, look_id, language, data.crowd)
+        look_chart(data, moments, chart, look_id, language)
+        look_list(moments, chart, look_id, language, data.crowd)
     raw, paragraph = rest[:-1], rest[-1]  # the facts and the diary's card as before; the paragraph
-    if result.block is not None:
-        st.html(components.trades_card(result.block, result.light.days, language))
-    if result.journal_block is not None:
-        st.html(components.journal_card(result.journal_block, result.light.days, language))
+    block = view.block if view is not None else result.block
+    journal_block = view.journal_block if view is not None else result.journal_block
+    if block is not None:
+        st.html(components.trades_card(block, days, language))
+    if journal_block is not None:
+        st.html(components.journal_card(journal_block, days, language))
     st.html(components.model_head(language))
     st.html(paragraph if result.source == "model" else components.fallback_card(result, language))
+    if days != default:  # the paragraph speaks of the sentence's own horizon
+        st.html(components.horizon_paragraph_note(default, days, language))
     with st.expander(t("plain.raw.title"), expanded=False):
         for piece in [fields, *raw] + ([paragraph] if result.source != "model" else []):
             st.html(piece)
+
+
+# ---------------------------------------------------------------- page 3: the horizon buttons (56B S-2)
+
+
+def _on_days(key: str, shown: tuple) -> None:
+    pick_days(st.session_state, shown, st.session_state[key])
+
+
+def horizon_switch(shown: tuple, default: int, days: int, language: str) -> None:
+    """Five buttons, 1 to 120 days, the sentence's own marked; a click reruns the page with that view — nothing is
+    computed, the model is not asked. The pick is kept per sentence and backup (``state.pick_days``), so a language
+    switch keeps it; each language has its own buttons (the key carries the look's key), set from the pick."""
+    from ..verdict import LOOK_HORIZONS
+
+    t = translator(language)
+    key = f"look_horizon_{hashlib.sha1(repr(shown).encode('utf-8')).hexdigest()[:10]}"
+    if key not in st.session_state:
+        st.session_state[key] = days
+    st.segmented_control(
+        t("horizon.label"), list(LOOK_HORIZONS), key=key, required=True, on_change=_on_days, args=(key, shown),
+        format_func=lambda d: t("horizon.option_yours" if d == default else "horizon.option", days=d),
+    )
+    st.html(components.horizon_limit(language))
 
 
 # ---------------------------------------------------------------- page 3: the K-line chart and the list (53B)

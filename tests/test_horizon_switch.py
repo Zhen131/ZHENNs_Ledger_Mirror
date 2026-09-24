@@ -114,3 +114,87 @@ def test_a_table_without_a_horizons_scores_gives_too_few_there(monkeypatch):
         assert view.light.level == "too_few" and view.light.group_due == 0
         html = components.trades_card(view.block, days, "zh-CN")
         assert f'<tr class="lm-plain-on"><td class="lm-field">{days} 天</td><td class="lm-num">0</td>' in html
+
+
+# ---------------------------------------------------------------- S-2 on the page (AppTest in a child process): Q-3, Q-4, Q-5
+
+
+@pytest.fixture(scope="module")
+def switched() -> dict[str, dict]:
+    import json
+    import subprocess
+    import sys
+    from importlib.util import find_spec
+    from pathlib import Path
+
+    if find_spec("streamlit") is None:
+        pytest.skip("the [ui] extra is not installed")
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run([sys.executable, "-m", "tests.page3_plain_runs", "switching"], cwd=root, capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-3000:]
+    steps = json.loads(done.stdout.strip().splitlines()[-1])
+    return {step["step"]: step for step in steps} | {"_all": steps}
+
+
+def test_q3_switching_never_asks_the_model_again(switched):
+    asked = switched["press"]["calls"]
+    assert asked > 0
+    for step in switched["_all"]:
+        if step["step"] in ("english", "back_to_chinese", "new_sentence"):
+            continue  # a press in English, and a new sentence, do ask: that is a new look
+        assert step["calls"] == asked and not step.get("exception"), step["step"]
+
+
+def test_the_buttons_offer_five_horizons_and_mark_the_sentences_own(switched):
+    press = switched["press"]
+    assert press["switch"] == {"value": 30, "options": ["1 天", "7 天", "30 天 · 你那句话", "90 天", "120 天"], "label": "看多久以后"}
+    assert press["limit_line"] and press["paragraph_note"] == []
+    assert switched["english"]["switch"]["options"] == ["1-day", "7-day", "30-day · your sentence", "90-day", "120-day"]
+
+
+@pytest.mark.parametrize("days", [7, 120, 90, 1])
+def test_q4_every_horizon_bound_piece_follows_the_pick(switched, days):
+    step = switched[f"days_{days}"]
+    assert step["days"] == days and step["switch"]["value"] == days
+    assert step["light"] and step["meta"] == f"和你平时所有的买入比 · 看 {days} 天"  # the light and the sentence under it: the view's, byte for byte
+    assert step["tables"] and step["marked"] == [[f"{days} 天"]]  # the small tables: the view's; the marked row moved
+    assert step["rows"][0] == [f"{d} 天" for d in sorted({7, 30, 90, days})]  # 1 or 120 days adds its row
+    assert step["list_header"] == f"{days} 天后" and step["outcomes_as_view"]  # the list's column and right or wrong
+    assert step["marks_as_view"]  # the chart's marks coloured by right or wrong at these days
+
+
+def test_q4_around_a_moment_the_day_mark_moves_with_the_pick(switched):
+    assert switched["row"]["around"] and switched["row"]["mark_texts"] == ["买入 · 2,865.5", "+7 天"]
+    assert switched["row_90"]["around"] and switched["row_90"]["mark_texts"] == ["买入 · 2,865.5", "+90 天"] and switched["row_90"]["marks_as_view"]
+
+
+def test_q5_the_paragraph_note_shows_only_off_the_sentences_own_horizon(switched):
+    for step in switched["_all"]:
+        if "paragraph_note" not in step:
+            continue
+        if step["days"] == step["default"]:
+            assert step["paragraph_note"] == [], step["step"]
+        elif step["step"] == "english":
+            assert step["paragraph_note"] == ['<p class="lm-horizon-note">The paragraph above speaks of 30 days (your sentence&#x27;s horizon); you are now looking at 90 days.</p>']
+        else:
+            assert step["paragraph_note"] == [f'<p class="lm-horizon-note">上面这段话说的是 30 天（你那句话的期限）；现在看的是 {step["days"]} 天。</p>'], step["step"]
+
+
+def test_a_language_switch_keeps_the_pick_and_a_new_sentence_starts_at_its_own(switched):
+    assert switched["row_90"]["days"] == 90
+    assert not switched["english_not_made_yet"]["light"]  # no English look without a press, as before
+    assert switched["english"]["days"] == 90 and switched["english"]["meta"] == "against all your buys · 90-day score" and switched["english"]["tables"]
+    assert switched["back_to_chinese"]["days"] == 90 and switched["back_to_chinese"]["switch"]["value"] == 90
+    assert switched["new_sentence"]["days"] == 30 and switched["new_sentence"]["switch"]["value"] == 30
+
+
+def test_the_picked_horizon_is_kept_per_sentence_and_backup_not_per_language():
+    from ledger_mirror.ui.state import HORIZON_KEY, pick_days, picked_days
+
+    state: dict = {}
+    assert picked_days(state, ("追一把", "zh-CN", "b.json"), 30) == 30
+    pick_days(state, ("追一把", "zh-CN", "b.json"), 90)
+    assert picked_days(state, ("追一把", "en", "b.json"), 30) == 90  # the other language: the same pick
+    assert picked_days(state, ("再追一把", "zh-CN", "b.json"), 7) == 7  # another sentence: its own horizon
+    assert picked_days(state, ("追一把", "zh-CN", "other.json"), 30) == 30  # another backup: not this pick
+    assert state[HORIZON_KEY] == {("追一把", "b.json"): 90}

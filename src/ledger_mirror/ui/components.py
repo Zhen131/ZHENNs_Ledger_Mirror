@@ -423,6 +423,16 @@ def fallback_card(result, language: str = DEFAULT_LANGUAGE) -> str:
     return accent_card("\n\n".join(sentences), result.disclaimer, look_byline(result.source, result.seconds, language))
 
 
+def horizon_limit(language: str = DEFAULT_LANGUAGE) -> str:
+    """56B: the grey line under the horizon buttons — how far this prototype scores."""
+    return f'<p class="lm-horizon-note">{escape(text(language, "horizon.limit"))}</p>'
+
+
+def horizon_paragraph_note(said: int, days: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """56B: under the model's paragraph when another horizon is picked — the paragraph speaks of the sentence's own."""
+    return f'<p class="lm-horizon-note">{escape(text(language, "horizon.paragraph", said=said, days=days))}</p>'
+
+
 def hint(language: str = DEFAULT_LANGUAGE) -> str:
     return f'<div class="lm-hint">{escape(text(language, "look.hint"))}</div>'
 

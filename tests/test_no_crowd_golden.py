@@ -30,7 +30,15 @@ CHANGED_ON_PURPOSE_55 = (
     "page3.en.first_trade",
     "page3.en.first_diary_entry",
 )
-CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55,)
+CHANGED_ON_PURPOSE_56 = (
+    "page3.zh-CN.overview",  # 56: the five horizon buttons and the grey line under the light; the rest follows the picked horizon (30 here)
+    "page3.zh-CN.first_trade",  # the same page after a trade row is picked
+    "page3.zh-CN.first_diary_entry",  # the same page after a diary row is picked
+    "page3.en.overview",  # the same three in English
+    "page3.en.first_trade",
+    "page3.en.first_diary_entry",
+)
+CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55, *CHANGED_ON_PURPOSE_56)
 
 
 def sections(text: str) -> dict[str, str]:
@@ -127,3 +135,22 @@ def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_plain_pie
     old_cards = [body(then[index_of(then, f'<p class="lm-card-title">{t(f"{area}.title")}</p>')]) for area in ("look.fields", "look.facts", "journal")]
     assert folded == old_cards
     assert "expander: " + t("look.fields.title") not in sections(rendered)[name]  # the old fold is gone; its card is in the new one
+
+
+# ---------------------------------------------------------------- 56B: the horizon buttons in the six page-3 sections
+
+
+@pytest.mark.parametrize("name", CHANGED_ON_PURPOSE_56)
+def test_56_the_horizon_buttons_sit_right_under_the_light_at_the_sentences_own_horizon(rendered, name):
+    from ledger_mirror.i18n import text
+
+    language = name.split(".")[1]
+    t = lambda key, **values: text(language, key, **values)  # noqa: E731
+    section = sections(rendered)[name]
+    now = elements(section)
+    light = index_of(now, '<div class="lm-card lm-light-card">')
+    options = [t("horizon.option_yours" if d == 30 else "horizon.option", days=d) for d in (1, 7, 30, 90, 120)]
+    assert now[light + 1][1] == "button_group" and now[light + 1][2].strip() == f"button_group look_horizon_<look>: options {options} value 30"
+    assert body(now[light + 2]) == f'<p class="lm-horizon-note">{t("horizon.limit")}</p>'
+    assert f'<p class="lm-card-title">{t("kline.title")}</p>' in now[light + 3][2]  # then the chart, as before
+    assert "上面这段话说的是" not in section and "The paragraph above speaks of" not in section  # the sentence's own horizon: no note

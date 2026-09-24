@@ -114,6 +114,34 @@ def card_for(area: str, body: str, language: str = DEFAULT_LANGUAGE, **values: o
     return card(text(language, f"{area}.title"), text(language, f"{area}.sub", **values), body)
 
 
+# ---------------------------------------------------------------- the ⓘ on pages 1 and 2 (57B)
+
+
+def info_tip(rows: list[tuple[str | None, str]], opens: str = "right", language: str = DEFAULT_LANGUAGE) -> str:
+    """A small round ⓘ; resting the mouse on it, or reaching it with the keyboard, opens a box of ``rows``: each a
+    name in bold (or None) and its text. Plain CSS (``.lm-info`` in theme.CSS), no script. ``opens`` is the side the
+    box grows to: ``right`` from a mark after a title, ``left`` from a mark in a card's top-right corner."""
+    items = "".join(
+        '<span class="lm-info-row">' + (f"<strong>{escape(name)}</strong>" if name else "") + f"{escape(value)}</span>" for name, value in rows
+    )
+    return (
+        f'<span class="lm-info lm-info-{opens}" tabindex="0" aria-label="{escape(text(language, "info.label"))}">'
+        f'<span class="lm-info-mark" aria-hidden="true">i</span><span class="lm-info-box" role="tooltip">{items}</span></span>'
+    )
+
+
+def card_head_info(title: str, sub: str | None, info: str) -> str:
+    """``card_head`` with an ⓘ right after the title; the title's own element is ``card_head``'s, unchanged."""
+    return f'<p class="lm-card-title">{escape(title)}</p>{info}' + (f'<p class="lm-card-sub">{escape(sub)}</p>' if sub else "")
+
+
+def quadrants_head(excluded: int, language: str = DEFAULT_LANGUAGE) -> str:
+    """The head of page 2's mood chart (57B S-3): the plain title and subtitle, the ⓘ with the literature's terms."""
+    t = translator(language)
+    info = info_tip([(None, t("mirror.quadrants.info"))], "right", language)
+    return card_head_info(t("mirror.quadrants.title"), t("mirror.quadrants.sub", excluded=excluded), info)
+
+
 def indicator_grid(cards: list[dict], language: str = DEFAULT_LANGUAGE) -> str:
     """The six check-up cards: eyebrow (name), reading, subline, n, source, status dot and word."""
     parts = []

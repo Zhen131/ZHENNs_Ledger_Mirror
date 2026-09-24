@@ -37,7 +37,6 @@ NATIVE_NAMES: dict[str, str] = {"en": "English", "zh-CN": "中文"}
 SAME_IN_EVERY_LANGUAGE: dict[str, str] = {
     "sidebar.title": "the product's name",
     "app.title": "the product's name again, as the browser tab shows it (a plain apostrophe, no HTML entity)",
-    "chart.quadrants.count": "the statistician's n = 3 reads the same in every language (05A D-6)",
 }
 
 # (language, key) pairs that fell back to English at runtime. A test asserts it stays empty.
@@ -116,8 +115,17 @@ EN: dict[str, str] = {
     "mirror.table.title": "What you said, what you did, what happened next",
     "mirror.table.sub": "Every decision trade that carries your own words, newest first, 20 to a page. A score is the price move 7, 30 and 90 days later, positive when the decision turned out right.",
     "mirror.toggle": "Show all eight fields",
-    "mirror.quadrants.title": "How you felt vs what happened",
-    "mirror.quadrants.sub": "Mean 30-day score by how you felt when you wrote; hollow = fewer than 3 trades. Not shown: {excluded} trades with words whose feeling was neutral or unstated.",
+    "mirror.quadrants.title": "Your mood when you wrote, and the result 30 days later",
+    "mirror.quadrants.sub": "Your trades with words in four groups by your mood when you wrote, and their average score 30 days later. A score is how far the price moved in 30 days, counted positive when you were right (it rose after a buy, fell after a sell). A group of fewer than 3 trades is drawn hollow: too few to count. Not drawn: {excluded} trades whose mood was neutral or unstated.",
+    # ---- page 2's mood chart said plainly (57B S-3): the four groups, one trade, the tooltip, the ⓘ
+    "mirror.quadrants.group.positive.activated": "Upbeat and excited",
+    "mirror.quadrants.group.positive.calm": "Upbeat and calm",
+    "mirror.quadrants.group.negative.activated": "Upset and agitated",
+    "mirror.quadrants.group.negative.calm": "Upset and calm",
+    "mirror.quadrants.count_one": "{n} trade",
+    "mirror.quadrants.mood": "mood",
+    "mirror.quadrants.info": "In the terms of the literature: mood placed on two axes, valence (pleasant or unpleasant) and arousal (calm or activated), four quadrants in all. The score is the 30-day return in the direction of the trade, averaged per trade over the trades whose 30 days have passed.",
+    "info.label": "More about this",
     # ---- page 2's table, 20 rows to a page (57B S-2)
     "mirror.pager.prev": "‹ Previous",
     "mirror.pager.next": "Next ›",
@@ -192,7 +200,7 @@ EN: dict[str, str] = {
     "chart.quadrants.axis": "mean 30-day score (%)",
     "chart.quadrants.quadrant": "quadrant",
     "chart.quadrants.trades": "trades",
-    "chart.quadrants.count": "n = {n}",
+    "chart.quadrants.count": "{n} trades",
     # ---- page 3: look before you leap
     "look.input.title": "What are you thinking right now?",
     "look.input.sub": "Write it the way you would write it in the ledger. Nothing you type is saved.",
@@ -410,8 +418,17 @@ ZH: dict[str, str] = {
     "mirror.table.title": "你说的、你做的、后来的",
     "mirror.table.sub": "每一笔带着你自己的话的决策交易，最新的在前，每页 20 笔。成绩是 7、30、90 天后的价格变动，决定对了为正。",
     "mirror.toggle": "显示全部八个格子",
-    "mirror.quadrants.title": "当时的情绪与后来的结果",
-    "mirror.quadrants.sub": "按你写话时的情绪分组的 30 天平均成绩；空心 = 不足 3 笔。未画出：{excluded} 笔有话但情绪为中性或未说的交易。",
+    "mirror.quadrants.title": "写话时的心情，和 30 天后的结果",
+    "mirror.quadrants.sub": "把你写过话的交易，按写话时的心情分四组，看 30 天后的平均成绩。成绩 = 30 天后价格变了多少，做对了记正（买了之后涨、卖了之后跌）。不到 3 笔的组画成空心条：太少，不算数。没画进来的：{excluded} 笔心情是中性或没说。",
+    # ---- 页 2 的心情图说人话（57B S-3）：四组、一笔、鼠标停上去的小框、ⓘ
+    "mirror.quadrants.group.positive.activated": "开心又激动",
+    "mirror.quadrants.group.positive.calm": "开心而平静",
+    "mirror.quadrants.group.negative.activated": "难受又激动",
+    "mirror.quadrants.group.negative.calm": "难受而平静",
+    "mirror.quadrants.count_one": "{n} 笔",
+    "mirror.quadrants.mood": "心情",
+    "mirror.quadrants.info": "懂行的说法：心情按效价（valence，愉快还是不愉快）和唤醒度（arousal，平静还是激动）两个轴分成四格。成绩是交易方向上的 30 天收益，只算已满 30 天的交易，按笔平均。",
+    "info.label": "说明",
     # ---- 页 2 的逐笔表，每页 20 笔（57B S-2）
     "mirror.pager.prev": "‹ 上一页",
     "mirror.pager.next": "下一页 ›",
@@ -486,7 +503,7 @@ ZH: dict[str, str] = {
     "chart.quadrants.axis": "30 天平均成绩（%）",
     "chart.quadrants.quadrant": "情绪格",
     "chart.quadrants.trades": "笔数",
-    "chart.quadrants.count": "n = {n}",
+    "chart.quadrants.count": "{n} 笔",
     # ---- page 3: look before you leap
     "look.input.title": "你现在在想什么？",
     "look.input.sub": "像在账本里那样写。你打的字不会被保存。",

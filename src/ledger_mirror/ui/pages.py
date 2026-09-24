@@ -54,7 +54,7 @@ def page_mirror(data: DemoData, language: str = DEFAULT_LANGUAGE) -> None:
     st.html(components.metric_grid(components.mirror_headline_items(counts, language)))
     with st.container(key="card_quadrants"):
         frame = quadrant_frame(data.table, language=language)
-        st.html(components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0)))
+        st.html(components.quadrants_head(frame.attrs.get("excluded", 0), language))
         st.altair_chart(charts.quadrant_bars(frame, language), use_container_width=True, theme=None)
     if data.crowd is not None and data.crowd_trades is not None:  # 54B: only with the crowd's cache; without it there is no crowd on the page
         for column, kind in zip(st.columns(2, gap="medium"), ("buy", "sell")):  # a narrow window stacks the two

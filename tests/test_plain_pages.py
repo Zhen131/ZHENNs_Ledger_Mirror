@@ -151,3 +151,62 @@ def test_the_pager_keeps_its_page_through_the_switches():
     assert all(not step["exception"] for step in steps.values())
     every = first["dates"] + steps["next"]["dates"] + last["dates"]
     assert len(every) == 43 and every == sorted(every, reverse=True)
+
+
+# ---------------------------------------------------------------- S-3: your mood when you wrote, and the result 30 days later
+
+
+GROUPS = {
+    "en": ["Upbeat and calm", "Upbeat and excited", "Upset and calm", "Upset and agitated"],
+    "zh-CN": ["开心而平静", "开心又激动", "难受而平静", "难受又激动"],
+}
+
+
+@pytest.mark.parametrize("language", ["en", "zh-CN"])
+def test_the_mood_chart_names_its_four_groups_plainly_and_counts_in_trades(demo, language):
+    from ledger_mirror.ui import charts
+    from ledger_mirror.ui.data import quadrant_frame, quadrant_names
+
+    frame = quadrant_frame(demo.table, language=language)
+    assert quadrant_names(frame, language) == GROUPS[language]
+    assert rendered_sections(demo, language)["mirror.quadrant_labels"] == "\n".join(GROUPS[language]) + "\n"
+    spec = charts.quadrant_bars(frame, language).to_dict()
+    rows = next(iter(spec["datasets"].values()))
+    one, many = ("1 trade", "{} trades") if language == "en" else ("1 笔", "{} 笔")
+    assert [row["group"] for row in rows] == GROUPS[language]
+    assert [row["count"] for row in rows] == [one if row["n"] == 1 else many.format(row["n"]) for row in rows]
+    assert [row["n"] for row in rows] == [0, 3, 1, 0] and "n = " not in json.dumps(spec, ensure_ascii=False)
+    assert [row["label"] for row in rows] == list(frame["label"])  # valence · arousal stays in the tooltip
+    bars = spec["layer"][0]["encoding"]
+    assert bars["y"]["field"] == "group" and [tip["field"] for tip in bars["tooltip"]] == ["group", "label", "n", "pct"]
+
+
+def test_the_chart_section_now_names_the_mood_in_its_tooltip(demo):
+    then, now = golden_sections()["chart.quadrants"], rendered_sections(demo)["chart.quadrants"]
+    assert set(now.split("\n")) - set(then.split("\n")) == {"mood"} and set(then.split("\n")) <= set(now.split("\n"))
+    assert "心情" in rendered_sections(demo, "zh-CN")["chart.quadrants"].split("\n")
+
+
+@pytest.mark.parametrize("language", ["en", "zh-CN"])
+def test_the_mood_chart_head_says_what_a_score_is_and_hides_the_literature_in_the_info(demo, language):
+    now = rendered_sections(demo, language)["mirror.quadrants_head"]
+    t = lambda key, **values: text(language, key, **values)  # noqa: E731
+    assert now.startswith(f'<p class="lm-card-title">{t("mirror.quadrants.title")}</p><span class="lm-info lm-info-right" tabindex="0"')
+    assert now.endswith(f'<p class="lm-card-sub">{t("mirror.quadrants.sub", excluded=39)}</p>\n')  # 43 trades with words, 4 in the groups
+    assert f'<span class="lm-info-box" role="tooltip"><span class="lm-info-row">{t("mirror.quadrants.info")}</span></span>' in now
+    assert "valence" in t("mirror.quadrants.info") and "arousal" in t("mirror.quadrants.info")
+    sub = t("mirror.quadrants.sub", excluded=39)
+    for words in {"en": ("30 days later", "counted positive when you were right", "fewer than 3 trades is drawn hollow", "Not drawn: 39"),
+                  "zh-CN": ("30 天后的平均成绩", "做对了记正", "不到 3 笔的组画成空心条", "没画进来的：39 笔")}[language]:
+        assert words in sub, words
+    assert "n = " not in now and "N = " not in now
+    then = golden_sections()["mirror.quadrants_head"]
+    assert then.startswith('<p class="lm-card-title">How you felt vs what happened</p>')  # what it replaced
+
+
+def test_the_statisticians_n_is_no_longer_the_same_in_every_language():
+    """05A D-6 kept ``n = 3`` in both languages; 57B 〇-9 writes ``3 trades`` / ``3 笔`` and takes only that key off the list."""
+    from ledger_mirror.i18n import SAME_IN_EVERY_LANGUAGE
+
+    assert set(SAME_IN_EVERY_LANGUAGE) == {"sidebar.title", "app.title"}
+    assert text("en", "chart.quadrants.count", n=117) == "117 trades" and text("zh-CN", "chart.quadrants.count", n=117) == "117 笔"

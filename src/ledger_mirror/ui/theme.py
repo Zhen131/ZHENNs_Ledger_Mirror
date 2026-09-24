@@ -118,6 +118,27 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 /* ---- page 2's table: the words between the pager's two buttons (57B S-2) ---- */
 .lm-pager-where {{ font-size: 13px; color: {MUTED}; margin: 0; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }}
 
+/* ---- the ⓘ on pages 1 and 2 (57B): a small round mark; resting the mouse on it, or reaching it with the
+   keyboard, opens a box. Plain CSS, no script. After a title it sits on the title's line; the box grows to the
+   right (lm-info-right) or, from a card's top-right corner, to the left (lm-info-left) ---- */
+.lm-card-title:has(+ .lm-info) {{ display: inline-block; vertical-align: middle; }}
+.lm-info {{ position: relative; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; flex: none;
+  width: 18px; height: 18px; margin-left: 8px; border: 1px solid {BORDER_STRONG}; border-radius: 50%; background: {SURFACE};
+  color: {MUTED}; font-size: 11px; font-weight: 700; line-height: 1; cursor: help; outline: none; }}
+.lm-info:hover, .lm-info:focus, .lm-info:focus-within {{ color: {ACCENT_STRONG}; border-color: {ACCENT}; }}
+.lm-info:focus-visible {{ box-shadow: 0 0 0 3px {ACCENT_SOFT}; }}
+.lm-info-box {{ display: none; position: absolute; top: calc(100% + 8px); z-index: 1000; width: 320px; max-width: 78vw; box-sizing: border-box;
+  padding: 12px 14px; background: {SURFACE}; border: 1px solid {BORDER_STRONG}; border-radius: 12px; box-shadow: {SHADOW_SOFT};
+  color: {INK}; font-size: 12.5px; font-weight: 400; line-height: 1.55; text-align: left; white-space: normal; letter-spacing: normal;
+  text-transform: none; cursor: auto; }}
+.lm-info-box::before {{ content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }}
+.lm-info-right .lm-info-box {{ left: -10px; }}
+.lm-info-left .lm-info-box {{ right: -10px; }}
+.lm-info:hover .lm-info-box, .lm-info:focus .lm-info-box, .lm-info:focus-within .lm-info-box {{ display: block; }}
+.lm-info-row {{ display: block; margin: 0 0 6px 0; }}
+.lm-info-row:last-child {{ margin-bottom: 0; }}
+.lm-info-row strong {{ font-weight: 600; color: {MUTED}; margin-right: 6px; }}
+
 /* ---- pills and status dots ---- */
 .lm-pill {{ display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }}
 .lm-pill-buy {{ color: {SUCCESS}; background: {SUCCESS_SOFT}; }}

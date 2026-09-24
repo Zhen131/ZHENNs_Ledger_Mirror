@@ -19,6 +19,7 @@ No Streamlit here.
 from __future__ import annotations
 
 from ledger_mirror.ui.data import table_page, trade_moments  # 57B S-2: the table newest first, a page at a time, as page 2 shows it
+from ledger_mirror.ui.data import quadrant_names  # 57B S-3: the mood chart's four groups in plain words
 import difflib
 import json
 import os
@@ -55,6 +56,9 @@ CHANGED_ON_PURPOSE_57 = {
     "mirror.table_head": "the subtitle says newest first, 20 to a page (S-2)",
     "mirror.table": "the same rows newest first, then the pager's words (S-2)",
     "mirror.table.all_fields": "the same rows with all eight fields, newest first (S-2)",
+    "mirror.quadrants_head": "the mood chart's plain title and subtitle, the ⓘ with the literature's terms (S-3)",
+    "mirror.quadrant_labels": "the four groups in plain words, as the chart's axis now names them (S-3)",
+    "chart.quadrants": "the tooltip names the group in plain words too (S-3)",
 }
 
 
@@ -99,7 +103,7 @@ def render_pages(demo, language: str) -> list[tuple[str, str]]:
     parts.append(("mirror.headline", components.metric_grid(components.mirror_headline_items(counts, language))))
     parts.append(("mirror.table_head", components.card_head_for("mirror.table", language)))
     parts.append(("mirror.toggle", t("mirror.toggle")))
-    parts.append(("mirror.quadrants_head", components.card_head_for("mirror.quadrants", language, excluded=frame.attrs.get("excluded", 0))))
+    parts.append(("mirror.quadrants_head", components.quadrants_head(frame.attrs.get("excluded", 0), language)))
 
     # 6. page 2: the table, four and eight fields, newest first; every page of it, then the pager's words (57B S-2); the four quadrant labels
     moments = trade_moments(demo.trades)
@@ -108,7 +112,7 @@ def render_pages(demo, language: str) -> list[tuple[str, str]]:
     pager = [t("mirror.pager.prev"), components.pager_where(1, pages, language), t("mirror.pager.next"), t("mirror.pager.jump"), t("mirror.pager.option", page=pages)]
     parts.append(("mirror.table", "\n".join([components.mirror_table_html(rows, language=language), *pager])))
     parts.append(("mirror.table.all_fields", components.mirror_table_html(mirror_rows(demo.table, demo.notes, all_fields=True, language=language, moments=moments), all_fields=True, language=language)))
-    parts.append(("mirror.quadrant_labels", "\n".join(frame["label"])))
+    parts.append(("mirror.quadrant_labels", "\n".join(quadrant_names(frame, language))))
 
     # 7. page 3: the input card, the button, the hint, the spinner, the two result cards, the fields table, the accent card
     parts.append(("look.input_head", components.card_head_for("look.input", language)))

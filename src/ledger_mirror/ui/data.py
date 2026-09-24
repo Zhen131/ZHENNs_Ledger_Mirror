@@ -509,6 +509,12 @@ def quadrant_frame(table: pd.DataFrame, horizon: int = 30, language: str = DEFAU
     return frame
 
 
+def quadrant_names(frame: pd.DataFrame, language: str = DEFAULT_LANGUAGE) -> list[str]:
+    """The four groups of ``quadrant_frame`` in plain words (57B S-3), in its order: ``Upbeat and excited``, …
+    The chart's axis shows these; ``label`` (valence · arousal) stays in its tooltip."""
+    return [text(language, f"mirror.quadrants.group.{valence}.{arousal}") for valence, arousal in zip(frame["valence"], frame["arousal"])]
+
+
 # ---------------------------------------------------------------- page 2: the crowd's mood × your trades (54B S-4)
 
 CROWD_HORIZON = 30  # the score the two crowd cards count

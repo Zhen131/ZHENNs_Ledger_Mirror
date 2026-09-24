@@ -51,6 +51,39 @@ ledger-mirror checkup  samples/sample_backup.json   # the six indicators
 ledger-mirror --offline ui samples/sample_backup.json   # the three pages in your browser
 ```
 
+## Try it on the simulated ledger
+
+Two simulated ledgers ship in `samples/simulated/books/`. **They are generated, not exported: every trade and every sentence in them is simulated.** They follow the overall habits of the author's own trading (which coins, how often, at what time of day, how large relative to a typical trade), never any single real trade, so the mirror can be shown at work without publishing anyone's real data. Opening deposit 10,000 USDT; 1,314 trades and 1,665 diary entries (thoughts written without an order), 2024-12-25 to 2026-09-22; every price lies inside the real hourly candle of its moment.
+
+| Book | What it is |
+| --- | --- |
+| `habits/` | Five habits were planted before the mirror saw anything: chasing a rally, panic selling and buying on an influencer's call were arranged to turn out worse than usual; calm buying on a dip, in planned steps, was arranged to turn out better; buying on a fixed plan was left alone. `answer_key.json` records the plan; the mirror never reads it |
+| `control/` | The same 1,314 trades, prices and times, with the sentences dealt at random. There is nothing to find, so the mirror should find nothing |
+
+Type the same sentence on both books. A chasing sentence lights *worse than your usual* on `habits` and *no clear difference from your usual* on `control` — the check that the mirror is not seeing patterns that are not there.
+
+```bash
+S=~/ledger-mirror-simulated   # any directory outside this repository, for the downloaded candles
+ledger-mirror --data-dir $S candles samples/simulated/books/habits/simulated-ledger-backup-v3.json   # one-time download of public hourly candles
+ledger-mirror --data-dir $S crowd                    # optional: the Fear & Greed Index, one request
+ollama pull qwen2.5:7b                               # page 3 reads your sentence with it
+ledger-mirror --data-dir $S --offline ui --demo-dir samples/simulated/books/habits
+ledger-mirror --data-dir $S --offline ui --demo-dir samples/simulated/books/control --port 8502   # the control book, side by side
+```
+
+Both books share their trades, so one download serves both. The candles go outside the repository on purpose: the guard refuses to write anything computed from a file named like a ledger backup into the repository. The backup file also imports into the ledger app (it passes the ledger's own import validation); import it into a new, empty ledger, because an import replaces the ledger it lands in.
+
+Sentences to try on page 3 (checked on both books on 2026-09-24):
+
+| Sentence | `habits` | `control` |
+| --- | --- | --- |
+| ETH jumped more than 10% in a day, my heart is racing, it feels like it will keep going, I couldn't help chasing it. | worse than your usual | no clear difference |
+| ADA keeps falling, I'm panicking and scared, it will drop further, I'm selling everything now. | worse than your usual (sells) | no clear difference |
+| BTC dropped quite a lot. I am calm and still bullish, so I am adding a small amount in batches, exactly as my plan says, expecting it to recover. | better than your usual | no clear difference |
+| Today is my monthly BTC day, buying one portion as my DCA plan says, whatever the price does. | no clear difference | no clear difference |
+
+The extractor reads Chinese more finely than English; in English, say how you feel, what you are doing and why (*excited*, *calm*, *panicking*; *buying*, *adding*, *selling*; *gut feeling*, *my plan*, *an influencer said*), or it may read only *positive* or *negative*. Page 3 lists the fields it read, so a misreading is visible. The same sentences in Chinese are in [`README.zh.md`](README.zh.md#在模拟账本上试一试).
+
 ## Using your own ledger
 
 Export a plaintext backup from the ledger and keep it, together with everything computed from it, in a private directory outside this repository. Every command takes `--data-dir` to point there; a guard refuses to run if a file named like a real export would land inside the repository.
@@ -143,6 +176,7 @@ Two more fields, certainty and self-control, are read by keyword lists, not by t
 - A real export never enters this repository, not even its directory; `data/` is git-ignored and holds only public candles and what the fictional sample produces.
 - Every test, every screenshot and every example in this file uses the fictional sample in `samples/`.
 - *k* is never written anywhere; the demo ledger lives only in a private directory.
+- The two simulated ledgers in `samples/simulated/books/` are generated from aggregate habits (shares and distributions, never a single trade) and are public on purpose; the habit summary they were generated from stays private.
 - This project never modifies the ledger's code; it only reads the file the ledger exports.
 - Reports about real data carry ratios, counts and days, never quantities or amounts.
 
@@ -151,6 +185,7 @@ Two more fields, certainty and self-control, are read by keyword lists, not by t
 Pre-alpha, built in September 2026 for the DEIK.AI Challenge 2026 demo round at the University of Debrecen, and reused for the *Introduction to NLP* course project.
 
 - The owner's own history has 463 trades over 22 months but only three sentences written at the time; the sentence layer starts the day you start writing. Seventeen recalled sentences, each tagged as recalled, fill the gap for the demo alongside the three written at the time.
+- The extractor reads Chinese sentences more finely than English ones: on the simulated books an English sentence about calm buying on a dip was read as *positive* only and matched far more trades than its Chinese twin. Page 3 shows the fields it read, so a misreading is visible.
 - Similar-moment matching is by field equality, not by meaning; fewer than three matches give dates only, never an average.
 - Excess return over the market is not computed; scores are raw price moves.
 - The model reads Chinese and English sentences; the interface is English or Chinese (the `--lang` option and the sidebar switch). Streamlit's own words (`Running…`, `Press ⌘+Enter to apply`) and the indicators' diagnostic notes (the hover text under each card, shared with the command line) stay English.
@@ -181,7 +216,7 @@ src/ledger_mirror/
   ui/              the demo pages: data.py (plain functions, tested), kline.py (the K-line arithmetic), state.py (page 3 between clicks),
                    theme.py, components.py, charts.py, chartlib.py + static/ (the vendored chart library), pages.py, app.py
   cli.py           command-line entry point
-samples/           the fictional sample and its answer key
+samples/           the fictional sample and its answer key; simulated/ the simulated-ledger generator, simulated/books/ the two simulated ledgers
 tests/             offline tests (no network, no model, no Streamlit)
 docs/design.md     design notes; docs/img/ screenshots of the sample
 ```

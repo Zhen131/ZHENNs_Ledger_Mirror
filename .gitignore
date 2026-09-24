@@ -4,6 +4,8 @@ data/
 *-backup-*.json
 !samples/sample_backup.json
 !samples/sample_note_labels.json
+# The two simulated ledgers are generated, not exported: made public on purpose (2026-09-24)
+!samples/simulated/books/*/simulated-ledger-backup-v3.json
 
 # Python
 .venv/

@@ -349,11 +349,13 @@ EN: dict[str, str] = {
     "verdict.level.no_difference": "no clear difference from your usual",
     "verdict.level.too_few": "too few to judge",
     "verdict.sentence": "Compared by the {days}-day score with all your {kind}: {level}.",
-    # ---- the sheet the model reads (55B S-1): only the light's horizon, no worst or best
-    "sheet.horizon": "  {days}-day scores: {due} due, {right} turned out right ({share}), mean score {mean}.",
-    "sheet.horizon_none": "  {days}-day scores: none is due yet.",
-    "sheet.journal_horizon": "  Had you acted on them, the {days}-day scores: {due} due, {right} turned out right ({share}), mean score {mean}.",
-    "sheet.journal_horizon_none": "  Had you acted on them, the {days}-day scores: none is due yet.",
+    # ---- the sheet the model reads (55B S-1, 第五节 S-8): no number, the horizon in words
+    "sheet.light": "The light compares {kind} like this one with all your {kind}, {when}.",
+    "sheet.when.1": "the next day",
+    "sheet.when.7": "a week later",
+    "sheet.when.30": "a month later",
+    "sheet.when.90": "three months later",
+    "sheet.when.120": "four months later",
     # ---- page 3 said plainly (55B S-3 to S-6): what the sentence was read as, the sentence under the light, the small tables
     "plain.read.title": "The mirror read your sentence as",
     "plain.read.sep": ": ",
@@ -733,11 +735,13 @@ ZH: dict[str, str] = {
     "verdict.level.no_difference": "看不出差别",
     "verdict.level.too_few": "次数太少，不下结论",
     "verdict.sentence": "按 {days} 天成绩，和你所有的{kind}比：{level}。",
-    # ---- the sheet the model reads (55B S-1)
-    "sheet.horizon": "  {days} 天后：{due} 笔到期，{right} 笔对了（{share}），平均成绩 {mean}。",
-    "sheet.horizon_none": "  {days} 天后：还没有一笔到期。",
-    "sheet.journal_horizon": "  如果照着做了，{days} 天后：{due} 条到期，{right} 条对了（{share}），平均成绩 {mean}。",
-    "sheet.journal_horizon_none": "  如果照着做了，{days} 天后：还没有一条到期。",
+    # ---- the sheet the model reads (55B S-1, 第五节 S-8)
+    "sheet.light": "灯把像这样的{kind}和你平时所有的{kind}比，看{when}。",
+    "sheet.when.1": "第二天",
+    "sheet.when.7": "一周后",
+    "sheet.when.30": "一个月后",
+    "sheet.when.90": "三个月后",
+    "sheet.when.120": "四个月后",
     # ---- page 3 said plainly (55B S-3 to S-6)
     "plain.read.title": "镜子把你这句话读成了",
     "plain.read.sep": "：",

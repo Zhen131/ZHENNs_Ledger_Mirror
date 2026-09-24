@@ -235,7 +235,7 @@ def test_without_a_diary_the_look_is_exactly_the_trades(diary):
     assert with_diary.lights["buy"].level == without.lights["buy"].level
 
 
-def test_run_look_carries_the_diary_block_apart_and_the_model_reads_it(diary, monkeypatch):
+def test_run_look_carries_the_diary_block_apart_and_the_model_does_not_read_it(diary, monkeypatch):
     from ledger_mirror.agents.client import LocalModel
     from ledger_mirror.ui.data import run_look
     from tests.test_no_journal_golden import FIELDS
@@ -247,6 +247,7 @@ def test_run_look_carries_the_diary_block_apart_and_the_model_reads_it(diary, mo
     result = run_look("又涨了，怕错过，追一点。", _trades(), journal=diary)
     assert without.journal_lines is None and result.fact_lines == without.fact_lines
     assert result.journal_lines and result.journal_lines[0].startswith("Diary entries written without an order that read like this:")
-    assert result.journal_lines[-1] in prompts[-1] and result.journal_lines[-1] not in prompts[0]
+    assert result.journal_lines[-1] not in prompts[-1] and result.journal_lines[-1] not in prompts[0]  # 55B 第五节 S-8: the model reads no diary
+    assert "diary" not in prompts[-1].lower() and prompts[-1] == prompts[0]  # with or without a diary, the model reads the same sheet
     chinese = run_look("又涨了，怕错过，追一点。", _trades(), language="zh-CN", journal=diary)
     assert chinese.journal_lines[0].startswith("只写没下单的日记里")

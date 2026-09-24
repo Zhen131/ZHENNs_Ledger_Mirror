@@ -4,6 +4,7 @@ words. A scripted model, no Ollama."""
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -18,78 +19,81 @@ from tests.test_no_journal_golden import FIELDS, FIXED_NOW, NOTE
 from tests.test_ui_data import write_fields
 from tests.test_verdict import RIGHT, WRONG, _book, thought
 
-OTHER_HORIZONS = ("1-day", "7-day", "30-day", "90-day", "120-day", "1 days", "7 days", "30 days", "90 days", "120 days")
+DIGIT = re.compile(r"[0-9０-９%％]")
+WHEN = {1: "the next day", 7: "a week later", 30: "a month later", 90: "three months later", 120: "four months later"}
+LEVEL_WORDS = ("worse than your usual", "better than your usual", "no clear difference from your usual", "too few to judge")
 
 
-def only_the_lights_horizon(sheet: str, days: int) -> None:
-    assert f"{days}-day" in sheet
-    for other in OTHER_HORIZONS:
-        if not other.startswith(f"{days}-") and not other.startswith(f"{days} "):
-            assert other not in sheet, other
-    for gone in ("worst", "best", "too recent", "carry no words"):
-        assert gone not in sheet, gone
+def says_no_number_nor_diary(sheet: str) -> None:
+    """55B 第五节 S-8: not one digit or percent sign, one verdict in fixed words, nothing of the diary."""
+    assert not DIGIT.search(sheet), DIGIT.findall(sheet)
+    assert sum(sheet.count(words) for words in LEVEL_WORDS) == 1, sheet
+    assert "diary" not in sheet.lower() and "journal" not in sheet.lower()
 
 
-# ---------------------------------------------------------------- S-1: what the sheet holds
+# ---------------------------------------------------------------- S-1, 第五节 S-8: what the sheet holds
 
 
-def test_a_thought_that_says_seven_days_gets_a_sheet_with_seven_days_only():
-    """「七天内会赚」 is extracted as horizon = days: the sheet holds the 7-day numbers and no other horizon."""
+def test_a_thought_that_says_seven_days_gets_a_week_later_in_words():
+    """「七天内会赚」 is extracted as horizon = days: the sheet says "a week later" and holds no number."""
     look = build_look(thought(valence="positive", intent="buy", expectation="up", horizon="days"), _book([WRONG] * 20, [RIGHT] * 60 + [WRONG] * 20))
     sheet = look.model_sheet()
     assert look.days == 7
-    only_the_lights_horizon(sheet, 7)
+    says_no_number_nor_diary(sheet)
     assert sheet.splitlines() == [
         "What you wrote just now, in fields: valence=positive, intent=buy, expectation=up",
-        "Similar past moments: 20, matched on valence=positive, intent=buy.",
-        "Of those, 20 were buys.",
-        "  7-day scores: 20 due, 0 turned out right (0.0%), mean score -5.0%.",
-        "Your usual buys: 100 with a 7-day score, 60 turned out right (60.0%), mean score +1.0%.",
+        "The light compares buys like this one with all your buys, a week later.",
         "Verdict for buys: worse than your usual.",
     ]
     assert "30 days later" in look.sheet() and "90 days later" in look.sheet()  # the old sheet is untouched
 
 
-@pytest.mark.parametrize("horizon, days", [("intraday", 1), ("weeks", 30), ("months", 90), ("years", 120)])
-def test_every_horizon_gets_its_own_numbers_only(horizon, days):
+@pytest.mark.parametrize("horizon, days", [("intraday", 1), ("days", 7), ("weeks", 30), ("months", 90), ("years", 120)])
+def test_every_horizon_is_said_in_words_and_the_sheet_holds_no_number(horizon, days):
     look = build_look(thought(valence="positive", intent="buy", horizon=horizon), _book([WRONG] * 20, [RIGHT] * 60 + [WRONG] * 20, sells=(RIGHT, WRONG)))
-    only_the_lights_horizon(look.model_sheet(), days)
+    sheet = look.model_sheet()
+    says_no_number_nor_diary(sheet)
+    assert f"all your buys, {WHEN[days]}." in sheet and "sells" not in sheet  # only the main light's type
 
 
-def test_both_types_each_get_their_line_and_the_diary_its_block(tmp_path, sample_backup, fake_store):
+def test_with_a_diary_and_both_types_the_sheet_holds_only_the_main_lights_verdict(tmp_path, sample_backup, fake_store):
     write_fields(tmp_path / "notes_fields.jsonl", sample_backup)
     demo = load_demo(SAMPLE, tmp_path, fields=tmp_path / "notes_fields.jsonl", store=fake_store, now=FIXED_NOW, journal=JOURNAL, journal_fields=JOURNAL_FIELDS)
     from ledger_mirror.schema import NoteFields
 
     look = build_look(NoteFields.model_validate({"valence": "positive"}), demo.table, demo.journal)
+    assert look.journal is not None and look.journal.facts.matched is not None  # a diary was read, and is left out
     sheet = look.model_sheet()
-    only_the_lights_horizon(sheet.replace("Had you acted on them, the 30-day", ""), 30)
-    assert "Of those, " in sheet and "Verdict for buys:" in sheet and "Verdict for diary entries" in sheet
-    assert sheet == "\n".join(model_lines(look, "en"))
-    assert all(line in look.sheet() for line in sheet.splitlines() if "-day scores:" not in line)  # every other line is one of the old sheet's
+    says_no_number_nor_diary(sheet)
+    assert sheet == "\n".join(model_lines(look, "en")) and sheet.splitlines()[-1] == "Verdict for buys: too few to judge."
+    from tests.test_i18n import _facts_table  # four buys and two sells among the similar ones: two lights, one main
+
+    both = build_look(NoteFields.model_validate({"valence": "positive", "intent": "sell"}), _facts_table())
+    assert set(both.facts.by_type) == {"buy", "sell"} and both.main == "sell"
+    says_no_number_nor_diary(both.model_sheet())
+    from ledger_mirror.i18n import text
+
+    assert both.model_sheet().splitlines()[-1] == f"Verdict for sells: {text('en', f'verdict.level.{both.light.level}')}." and "buys" not in both.model_sheet()
 
 
-def test_too_few_similar_ones_give_the_dates_and_no_scores():
+def test_too_few_similar_ones_say_too_few_and_give_no_dates():
     look = build_look(thought(valence="positive", intent="buy"), _book([WRONG] * 2, [RIGHT] * 10))
     sheet = look.model_sheet()
-    assert "Similar past moments: 2 (matched on valence=positive, intent=buy), on 2025-01-01, 2025-01-02." in sheet
-    assert "-day scores:" not in sheet and "Verdict for buys: too few to judge." in sheet
+    says_no_number_nor_diary(sheet)
+    assert "Verdict for buys: too few to judge." in sheet and "2025-01-01" in look.sheet()  # the dates stay in the old sheet only
 
 
-def test_the_chinese_wording_carries_the_same_numbers():
-    import re
-    from collections import Counter
-
+def test_the_chinese_wording_says_the_same_in_words():
     look = build_look(thought(valence="positive", intent="buy", horizon="years"), _book([RIGHT] * 20, [RIGHT] * 20 + [WRONG] * 60))
-    number = re.compile(r"[+-]?\d+(?:\.\d+)?%?")
-    assert Counter(number.findall(look.model_sheet())) == Counter(number.findall("\n".join(model_lines(look, "zh-CN"))))
-    assert "  120 天后：20 笔到期，20 笔对了（100.0%），平均成绩 +5.0%。" in model_lines(look, "zh-CN")
+    lines = model_lines(look, "zh-CN")
+    assert not DIGIT.search("".join(lines))
+    assert lines == ["你刚写的话，拆成格子：情绪好坏=正面、打算=买入", "灯把像这样的买入和你平时所有的买入比，看四个月后。", "买入的结论：比平时好。"]
 
 
 # ---------------------------------------------------------------- S-1: the page and the command line both hand the model this sheet
 
 
-def recording_model(monkeypatch, answer: str = "You have been here 3 times before, judging by what you wrote.") -> list[str]:
+def recording_model(monkeypatch, answer: str = "You have been here before, judging by what you wrote.") -> list[str]:
     prompts: list[str] = []
     monkeypatch.setattr(LocalModel, "chat_json", lambda self, agent, system, user, schema, temperature, seed=7: FIELDS[agent])
     monkeypatch.setattr(LocalModel, "chat_text", lambda self, agent, system, user, temperature, seed=7: prompts.append(user) or answer)
@@ -106,7 +110,7 @@ def test_the_page_hands_the_model_the_model_sheet(tmp_path, sample_backup, fake_
 
     look = build_look(NoteFields.model_validate(FIELDS["extractor"]), demo.table, demo.journal)
     assert prompts[0].startswith("Fact sheet:\n" + look.model_sheet() + "\n\nWrite the mirror.")
-    only_the_lights_horizon(prompts[0].split("\n\nWrite the mirror.")[0].replace("Had you acted on them, the 30-day", ""), 30)
+    says_no_number_nor_diary(prompts[0].split("\n\nWrite the mirror.")[0])
 
 
 def test_the_command_line_hands_the_model_the_model_sheet_and_prints_the_old_one(tmp_path, sample_backup, monkeypatch, capsys):
@@ -121,10 +125,10 @@ def test_the_command_line_hands_the_model_the_model_sheet_and_prints_the_old_one
     assert main(["--data-dir", str(data_dir), "--offline", "look", str(SAMPLE), NOTE, "--fields", str(fields)]) == 0
     out = capsys.readouterr().out
     sheet = prompts[0].split("Fact sheet:\n", 1)[1].split("\n\nWrite the mirror.")[0]
-    only_the_lights_horizon(sheet, 30)
-    assert "  30-day scores: 3 due, 0 turned out right (0.0%), mean score -939.7%." in sheet
+    says_no_number_nor_diary(sheet)
+    assert "The light compares buys like this one with all your buys, a month later." in sheet
     assert "  7 days later: 3 due, 0 turned out right" in out and "worst -2426.1%" in out  # what `look` prints is the old sheet
-    assert "Mirror (model):\nYou have been here 3 times before" in out
+    assert "Mirror (model):\nYou have been here before" in out
 
 
 # ---------------------------------------------------------------- S-2: the two new guards, through the page (a scripted model)
@@ -165,9 +169,9 @@ READ_AS = {
     },
     "checker": {"supported": True, "reason": "fine"},
 }
-CLEAN_EN = ("Your words read as a positive buy. Of 119 moments like it, 27 turned out right after 30 days (22.7%); "
-            "of your usual buys, 376 of 844 did (44.5%). Verdict for buys: worse than your usual.")
-CLEAN_ZH = "这句话被读成情绪正面、打算买入的时刻。像这样的买入有 119 笔，30 天后对了 27 笔（22.7%）；你平时的买入 844 笔里对了 376 笔（44.5%）。买入的结论：比平时差。"
+# 55B 第五节 S-8: two sentences, no number — what the moment was read as, then the main light's verdict in its words
+CLEAN_EN = "Your words read as a happy moment, ready to buy. Looking a month later, buys like this one came out worse than your usual."
+CLEAN_ZH = "这句话被读成心情不错、想买入的时刻。看一个月后，像这样的买入比平时差。"
 
 
 def look_51d(monkeypatch, drafts: list[str], language: str = "en"):
@@ -182,13 +186,13 @@ def look_51d(monkeypatch, drafts: list[str], language: str = "en"):
     return run_look(SENTENCE, _table_51d(), language=language), prompts
 
 
-def test_the_sheet_behind_51ds_case_has_thirty_days_only_and_says_worse():
+def test_the_sheet_behind_51ds_case_says_worse_a_month_later_and_holds_no_number():
     from ledger_mirror.schema import NoteFields
 
     look = build_look(NoteFields.model_validate(READ_AS["extractor"]), _table_51d())
     sheet = look.model_sheet()
     assert look.light.level == "worse" and (look.light.group_due, look.light.group_right, look.light.usual.due, look.light.usual.right) == (119, 27, 844, 376)
-    assert "  30-day scores: 119 due, 27 turned out right (22.7%)" in sheet and "40" not in sheet
+    assert "all your buys, a month later." in sheet and "Verdict for buys: worse than your usual." in sheet and not DIGIT.search(sheet)
     assert "  7 days later: 119 due, 40 turned out right" in look.sheet()  # the 40 is a 7-day number: in the old sheet only
 
 
@@ -197,7 +201,7 @@ def test_51d_a_seven_day_count_said_of_the_similar_ones_is_stopped(monkeypatch):
     said = "Of the 119 similar past moments, 40 turned out right. Verdict for buys: worse than your usual."
     result, prompts = look_51d(monkeypatch, [said])
     assert result.source == "template" and len(prompts) == 2
-    assert "Your previous draft gave numbers that are not in the fact sheet (40)." in prompts[1]
+    assert "Your previous draft gave numbers that are not in the fact sheet (119, 40)." in prompts[1]  # the sheet states no number now
     assert result.paragraph.endswith("Compared by the 30-day score with all your buys: worse than your usual.")
 
 

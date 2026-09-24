@@ -15,6 +15,7 @@ from ledger_mirror.ui.data import load_demo, run_look
 from tests.conftest import SAMPLE
 from tests.test_journal import JOURNAL, JOURNAL_FIELDS
 from tests.test_no_journal_golden import DRAFTS, FIXED_NOW, GOLDEN, NOTE, script
+from tests.test_no_journal_golden import expected_now
 from tests.test_ui_data import write_fields
 
 LEVELS = ("worse", "better", "no_difference", "too_few")
@@ -47,7 +48,7 @@ def test_without_a_diary_the_page_is_the_old_cards_with_the_light_on_top(demo, m
     pieces = components.look_result_html(result_for(demo, monkeypatch, language, case, diary=False), language)
     golden = golden_sections()
     assert len(pieces) == 4 and pieces[0].startswith('<div class="lm-card lm-light-card"><div class="lm-light ')
-    assert pieces[1:] == [golden[f"page.{language}.{case}.{part}"] for part in ("fields", "facts", "paragraph")]
+    assert pieces[1:] == [expected_now(f"page.{language}.{case}.{part}", golden[f"page.{language}.{case}.{part}"]) for part in ("fields", "facts", "paragraph")]
     assert not any(text(language, "journal.title") in piece for piece in pieces)
 
 

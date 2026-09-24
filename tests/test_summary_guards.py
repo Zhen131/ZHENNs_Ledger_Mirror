@@ -20,13 +20,12 @@ FIELDS = {
     },
     "checker": {"supported": True, "reason": "fine"},
 }
-CLEAN = (
-    "You have been here 20 times before, judging by what you wrote. 30 days later all 20 were due and none turned out right, "
-    "mean score -5.0%. Your usual buys: 60 of 100 turned out right (60.0%), mean score +1.0%. Verdict for buys: worse than your usual."
-)
+# 55B 第五节 S-8: the model reads no number and may write none, so the clean paragraph carries none; each mutant
+# adds exactly the one mistake it is named for (the facts' mean is -5.0%: +5.0% is its flipped sign).
+CLEAN = "You have been here before, judging by what you wrote. Verdict for buys: worse than your usual."
 MUTANTS = {
-    "an extra percentage": CLEAN.replace("mean score -5.0%.", "mean score -5.0%, about 37.0% below the rest."),
-    "a flipped sign": CLEAN.replace("mean score -5.0%", "mean score +5.0%"),
+    "an extra percentage": CLEAN.replace("what you wrote.", "what you wrote, about 37.0% below the rest."),
+    "a flipped sign": CLEAN.replace("what you wrote.", "what you wrote, mean score +5.0%."),
     "the opposite verdict": CLEAN.replace("worse than your usual", "better than your usual"),
 }
 
@@ -83,10 +82,12 @@ def test_a_mutant_fixed_on_the_rewrite_is_kept(monkeypatch, table):
 def test_the_chinese_paragraph_is_held_to_the_same_guards(monkeypatch, table):
     from ledger_mirror.i18n import text
 
-    clean = "照你写的话看，你以前来过这里 20 次。30 天后 20 笔到期，没有一笔对了，平均成绩 -5.0%。你平时的买入对了 60.0%。买入的结论：比平时差。"
+    clean = "照你写的话看，你以前来过这里。买入的结论：比平时差。"  # 55B 第五节 S-8: no number
     result, prompts = look_with(monkeypatch, table, [clean], "zh-CN")
     assert result.source == "model" and result.paragraph == clean and prompts[0].endswith(WRITE_IN["zh-CN"])
-    for bad in (clean.replace("-5.0%", "+5.0%"), clean.replace("比平时差", "比平时好"), clean.replace("60.0%", "61.0%"), clean + "次数太少，不下结论。"):
+    wrong_sign = clean.replace("你以前来过这里。", "你以前来过这里，平均成绩 +5.0%。")  # the facts' mean is -5.0%
+    wrong_share = clean.replace("你以前来过这里。", "你以前来过这里，你平时的买入对了 61.0%。")  # the facts' usual share is 60.0%
+    for bad in (wrong_sign, clean.replace("比平时差", "比平时好"), wrong_share, clean + "次数太少，不下结论。"):
         result, prompts = look_with(monkeypatch, table, [bad], "zh-CN")
         assert result.source == "template" and len(prompts) == 2, bad
         assert result.paragraph.endswith("按 30 天成绩，和你所有的买入比：比平时差。") and result.disclaimer == text("zh-CN", "look.disclaimer")

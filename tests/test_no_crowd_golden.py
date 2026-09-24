@@ -44,7 +44,17 @@ CHANGED_ON_PURPOSE_57 = {
     "page2.zh-CN": "page 2 reordered: the mood chart before the table (S-1); the table newest first, 20 to a page (S-2); plain words (S-3)",
     "page2.en": "the same page in English, changed with it (57B 〇-8)",
 }
-CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55, *CHANGED_ON_PURPOSE_56, *CHANGED_ON_PURPOSE_57)
+# 55B 第五节 (the 9-24 patch): the scripted model's paragraph loses its "3" — the model may write no number (S-8).
+CHANGED_ON_PURPOSE_55P = (
+    "cli.look.diary",  # S-8: `look` prints the scripted paragraph, now without its number
+    "page3.zh-CN.overview",  # S-8: the model's paragraph on page 3, the same sentence without its number
+    "page3.zh-CN.first_trade",
+    "page3.zh-CN.first_diary_entry",
+    "page3.en.overview",
+    "page3.en.first_trade",
+    "page3.en.first_diary_entry",
+)
+CHANGED_ON_PURPOSE = (*CHANGED_ON_PURPOSE_55, *CHANGED_ON_PURPOSE_56, *CHANGED_ON_PURPOSE_57, *CHANGED_ON_PURPOSE_55P)
 
 
 def sections(text: str) -> dict[str, str]:
@@ -133,8 +143,11 @@ def test_55_page_three_keeps_53s_chart_list_and_old_cards_and_adds_the_plain_pie
     assert old_light.endswith("</div></div>") and new_light.startswith(old_light[: -len("</div>")])
     assert 'class="lm-how" tabindex="0"' in new_light and f'<p class="lm-conclusion">{t("plain.too_few.buy", days=30, due=3)}</p>' in new_light
 
-    # the model's paragraph is 53's accent card, byte for byte, right under its title
-    assert body(now[order[6]]) == body(then[index_of(then, "lm-accent-card")])
+    # the model's paragraph is 53's accent card, byte for byte, right under its title — with the scripted draft that
+    # carries no number since the 9-24 patch (55B 第五节 S-8)
+    from tests.test_no_journal_golden import DRAFTS, OLD_CLEAN
+
+    assert body(now[order[6]]) == body(then[index_of(then, "lm-accent-card")]).replace(OLD_CLEAN, DRAFTS["clean"][0])
 
     # the three old cards — the fields, the facts, the diary's — are 53's byte for byte, inside the folded raw records
     fold_indent = now[order[7]][0]
@@ -183,9 +196,26 @@ PAGES_AFTER_55_57 = ROOT / "tests" / "golden" / "pages_after_55_57.txt"
 
 
 def test_pages_two_and_three_are_what_the_merge_of_55_56_and_57_left(rendered):
-    """``tests/golden/pages_after_55_57.txt`` was written once, by ``python -m tests.page_snapshots`` on the merge commit
-    (56B 〇-5), and is never updated. It guards the batches after this one; it replaces none of the tests above."""
+    """``tests/golden/pages_after_55_57.txt`` was written by ``python -m tests.page_snapshots`` on the merge commit
+    (56B 〇-5). It guards the batches after this one; it replaces none of the tests above. While the 9-24 patch
+    (55B 第五节) is under way, the sections it changes on purpose (``CHANGED_ON_PURPOSE_55P``, pinned above) are
+    left out; every other section is still the merge's, byte for byte. S-13 writes the file once more."""
     after = PAGES_AFTER_55_57.read_text(encoding="utf-8")
-    if rendered != after:
-        print("\n".join(difflib.unified_diff(after.splitlines(), rendered.splitlines(), "pages_after_55_57", "now", lineterm="", n=1)))
-    assert rendered == after
+    now, then = sections(rendered), sections(after)
+    assert list(now) == list(then)
+    kept = [name for name in then if name not in CHANGED_ON_PURPOSE_55P]
+    for name in kept:
+        if now[name] != then[name]:
+            print("\n".join(difflib.unified_diff(then[name].splitlines(), now[name].splitlines(), f"after {name}", f"now {name}", lineterm="", n=1)))
+    assert [name for name in kept if now[name] != then[name]] == []
+
+
+# ---------------------------------------------------------------- 55B 第五节 (the 9-24 patch): the sections it takes out
+
+
+def test_55p_look_prints_the_scripted_paragraph_without_its_number(rendered):
+    from tests.test_no_journal_golden import DRAFTS, OLD_CLEAN
+
+    now, then = sections(rendered)["cli.look.diary"], sections(GOLDEN.read_text(encoding="utf-8"))["cli.look.diary"]
+    assert then.count(OLD_CLEAN) == 1 and now == then.replace(OLD_CLEAN, DRAFTS["clean"][0])  # everything else as 53 left it
+    assert "Mirror (model):\nYou have been here before, judging by what you wrote." in now

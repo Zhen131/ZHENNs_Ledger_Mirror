@@ -39,7 +39,7 @@ def scripted_model() -> None:
 
     def chat_text(self, agent, system, user, temperature, seed=7):
         CALLS.append(agent)
-        return "You have been here 3 times before, judging by what you wrote."
+        return "You have been here before, judging by what you wrote."  # no number: the model may write none (55B 第五节 S-8)
 
     LocalModel.chat_json = chat_json
     LocalModel.chat_text = chat_text

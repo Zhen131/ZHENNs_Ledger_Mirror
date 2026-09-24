@@ -242,4 +242,4 @@ def test_when_the_model_passes_the_raw_records_hold_the_three_old_cards_only():
         t = lambda key, **values: text(seen["language"], key, **values)  # noqa: E731
         assert not seen["exception"] and len(seen["folded"]) == 3
         assert [re.search(r'<p class="lm-card-title">([^<]*)</p>', html).group(1) for html in seen["folded"]] == [t("look.fields.title"), t("look.facts.title"), t("journal.title")]
-        assert seen["top"][seen["top"].index(f'<p class="lm-model-title">{t("plain.model.title")}</p>') + 1].startswith('<div class="lm-accent-card"><p>You have been here 3 times')
+        assert seen["top"][seen["top"].index(f'<p class="lm-model-title">{t("plain.model.title")}</p>') + 1].startswith('<div class="lm-accent-card"><p>You have been here before')

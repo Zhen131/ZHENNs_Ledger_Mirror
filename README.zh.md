@@ -31,7 +31,7 @@
 - `data/` 在 `.gitignore` 里，只放公开 K 线缓存和虚构样例算出来的东西。
 - `samples/` 里是一份**虚构**的备份（51 笔、4 个币、39 句中英原话），形状和真导出完全一致。所有测试和开发只用它。
 - 演示用的账本是「真实交易 × 一个只有本人知道的常数 k + 本人自己补写的话」，打码不造假：六个指标在原件和演示账本上算出来完全一样，`make-demo` 每次都核对这一点。k 不写进任何文件。
-- `samples/simulated/books/` 里的两本**模拟账本**是例外：它们是按作者真实交易的**整体习惯**（各币占比、每月笔数、一天里什么时候下单、单笔相对大小）**生成**的，不抄任何一笔真实交易，2026-09-24 起有意公开。生成它们用的习惯摘要仍只在私人目录。
+- `docs/simulated-ledgers/` 里的两本**模拟账本**是例外：它们是按作者真实交易的**整体习惯**（各币占比、每月笔数、一天里什么时候下单、单笔相对大小）**生成**的，不抄任何一笔真实交易，2026-09-24 起有意公开。生成它们用的习惯摘要仍只在私人目录。
 - 本项目**不改账本的代码**，只读它导出的文件。
 - 一道保险：输入文件名形如 `*-backup-*.json`（账本导出的命名），或旁注文件（notes、gold、排除名单）在仓库外，而 `--data-dir` 或输出路径落在仓库目录内时，程序拒绝运行。
 
@@ -50,7 +50,7 @@ pytest
 
 ## 在模拟账本上试一试
 
-`samples/simulated/books/` 里有两本模拟账本。**它们是生成的，不是导出的：里面每一笔交易、每一句话都是模拟的。** 它们只参照作者真实交易的整体习惯，不抄任何一笔，这样不用公开任何人的真实数据也能看到镜子怎么工作。期初存入 1 万 USDT；1314 笔交易、1665 条只写没下单的日记，2024-12-25 至 2026-09-22；每笔成交价都落在那一小时真实 K 线的最高价与最低价之间。
+`docs/simulated-ledgers/` 里有两本模拟账本。**它们是生成的，不是导出的：里面每一笔交易、每一句话都是模拟的。** 它们只参照作者真实交易的整体习惯，不抄任何一笔，这样不用公开任何人的真实数据也能看到镜子怎么工作。期初存入 1 万 USDT；1314 笔交易、1665 条只写没下单的日记，2024-12-25 至 2026-09-22；每笔成交价都落在那一小时真实 K 线的最高价与最低价之间。
 
 | 本 | 是什么 |
 | --- | --- |
@@ -61,11 +61,11 @@ pytest
 
 ```bash
 S=~/ledger-mirror-simulated   # 仓库外随便一个目录，放下载的 K 线
-ledger-mirror --data-dir $S candles samples/simulated/books/habits/simulated-ledger-backup-v3.json   # 一次性下载公开的小时 K 线
+ledger-mirror --data-dir $S candles docs/simulated-ledgers/habits/simulated-ledger-backup-v3.json   # 一次性下载公开的小时 K 线
 ledger-mirror --data-dir $S crowd                    # 可选：恐惧贪婪指数，一次请求
 ollama pull qwen2.5:7b                               # 页 3 用它读你那句话
-ledger-mirror --data-dir $S --offline ui --demo-dir samples/simulated/books/habits --lang zh-CN
-ledger-mirror --data-dir $S --offline ui --demo-dir samples/simulated/books/control --lang zh-CN --port 8502   # 对照本，并排开
+ledger-mirror --data-dir $S --offline ui --demo-dir docs/simulated-ledgers/habits --lang zh-CN
+ledger-mirror --data-dir $S --offline ui --demo-dir docs/simulated-ledgers/control --lang zh-CN --port 8502   # 对照本，并排开
 ```
 
 两本交易相同，下载一次两本都能用。K 线故意放在仓库外：程序有一道保险，拿「名字像账本备份的文件」算出来的东西不许写进仓库。这份备份文件也能导进账本软件（通过账本自己的导入校验）；要导进一本**新建的空账本**，因为导入会整本覆盖。

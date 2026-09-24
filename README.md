@@ -53,7 +53,7 @@ ledger-mirror --offline ui samples/sample_backup.json   # the three pages in you
 
 ## Try it on the simulated ledger
 
-Two simulated ledgers ship in `samples/simulated/books/`. **They are generated, not exported: every trade and every sentence in them is simulated.** They follow the overall habits of the author's own trading (which coins, how often, at what time of day, how large relative to a typical trade), never any single real trade, so the mirror can be shown at work without publishing anyone's real data. Opening deposit 10,000 USDT; 1,314 trades and 1,665 diary entries (thoughts written without an order), 2024-12-25 to 2026-09-22; every price lies inside the real hourly candle of its moment.
+Two simulated ledgers ship in `docs/simulated-ledgers/`. **They are generated, not exported: every trade and every sentence in them is simulated.** They follow the overall habits of the author's own trading (which coins, how often, at what time of day, how large relative to a typical trade), never any single real trade, so the mirror can be shown at work without publishing anyone's real data. Opening deposit 10,000 USDT; 1,314 trades and 1,665 diary entries (thoughts written without an order), 2024-12-25 to 2026-09-22; every price lies inside the real hourly candle of its moment.
 
 | Book | What it is |
 | --- | --- |
@@ -64,11 +64,11 @@ Type the same sentence on both books. A chasing sentence lights *worse than your
 
 ```bash
 S=~/ledger-mirror-simulated   # any directory outside this repository, for the downloaded candles
-ledger-mirror --data-dir $S candles samples/simulated/books/habits/simulated-ledger-backup-v3.json   # one-time download of public hourly candles
+ledger-mirror --data-dir $S candles docs/simulated-ledgers/habits/simulated-ledger-backup-v3.json   # one-time download of public hourly candles
 ledger-mirror --data-dir $S crowd                    # optional: the Fear & Greed Index, one request
 ollama pull qwen2.5:7b                               # page 3 reads your sentence with it
-ledger-mirror --data-dir $S --offline ui --demo-dir samples/simulated/books/habits
-ledger-mirror --data-dir $S --offline ui --demo-dir samples/simulated/books/control --port 8502   # the control book, side by side
+ledger-mirror --data-dir $S --offline ui --demo-dir docs/simulated-ledgers/habits
+ledger-mirror --data-dir $S --offline ui --demo-dir docs/simulated-ledgers/control --port 8502   # the control book, side by side
 ```
 
 Both books share their trades, so one download serves both. The candles go outside the repository on purpose: the guard refuses to write anything computed from a file named like a ledger backup into the repository. The backup file also imports into the ledger app (it passes the ledger's own import validation); import it into a new, empty ledger, because an import replaces the ledger it lands in.
@@ -176,7 +176,7 @@ Two more fields, certainty and self-control, are read by keyword lists, not by t
 - A real export never enters this repository, not even its directory; `data/` is git-ignored and holds only public candles and what the fictional sample produces.
 - Every test, every screenshot and every example in this file uses the fictional sample in `samples/`.
 - *k* is never written anywhere; the demo ledger lives only in a private directory.
-- The two simulated ledgers in `samples/simulated/books/` are generated from aggregate habits (shares and distributions, never a single trade) and are public on purpose; the habit summary they were generated from stays private.
+- The two simulated ledgers in `docs/simulated-ledgers/` are generated from aggregate habits (shares and distributions, never a single trade) and are public on purpose; the habit summary they were generated from stays private.
 - This project never modifies the ledger's code; it only reads the file the ledger exports.
 - Reports about real data carry ratios, counts and days, never quantities or amounts.
 
@@ -216,9 +216,9 @@ src/ledger_mirror/
   ui/              the demo pages: data.py (plain functions, tested), kline.py (the K-line arithmetic), state.py (page 3 between clicks),
                    theme.py, components.py, charts.py, chartlib.py + static/ (the vendored chart library), pages.py, app.py
   cli.py           command-line entry point
-samples/           the fictional sample and its answer key; simulated/ the simulated-ledger generator, simulated/books/ the two simulated ledgers
+samples/           the fictional sample and its answer key; simulated/ the simulated-ledger generator
 tests/             offline tests (no network, no model, no Streamlit)
-docs/design.md     design notes; docs/img/ screenshots of the sample
+docs/design.md     design notes; docs/img/ screenshots of the sample; docs/simulated-ledgers/ the two simulated ledgers
 ```
 
 ## All commands

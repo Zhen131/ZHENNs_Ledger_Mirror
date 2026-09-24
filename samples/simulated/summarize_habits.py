@@ -13,8 +13,8 @@ No time, price, quantity or id of any single trade is written. The output
 must go to a private directory outside the repository:
 
     python samples/simulated/summarize_habits.py \\
-        --backup ~/Downloads/ledger-mirror-private/demo/demo-ledger-backup-v3.json \\
-        --out ~/Downloads/ledger-mirror-private/simulated/habit_summary.json
+        --backup <private-dir>/demo/demo-ledger-backup-v3.json \\
+        --out <private-dir>/simulated/habit_summary.json
 """
 
 from __future__ import annotations

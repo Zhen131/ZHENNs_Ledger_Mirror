@@ -7,8 +7,8 @@ restarted: sentences already in the output are skipped unless their text
 changed, and ``--ids`` re-extracts only the named ones (after a rewrite).
 
     python samples/simulated/extract_bank.py \\
-        --bank ~/Downloads/ledger-mirror-private/simulated/bank.json \\
-        --out ~/Downloads/ledger-mirror-private/simulated/bank_fields.jsonl
+        --bank <private-dir>/simulated/bank.json \\
+        --out <private-dir>/simulated/bank_fields.jsonl
 """
 
 from __future__ import annotations

@@ -84,12 +84,15 @@ def index_of(items, needle: str) -> int:
 
 
 @pytest.mark.parametrize("name", CHANGED_ON_PURPOSE_55)
-def test_55_page_three_is_53s_with_what_the_sentence_was_read_as_right_over_the_light(rendered, name):
+def test_55_page_three_is_53s_with_the_tags_over_the_light_and_its_info_mark_and_sentence(rendered, name):
     from ledger_mirror.i18n import text
 
     language = name.split(".")[1]
     now, then = elements(sections(rendered)[name]), elements(sections(GOLDEN.read_text(encoding="utf-8"))[name])
     read = index_of(now, '<div class="lm-read">')
-    assert body(now[read]).startswith(f'<div class="lm-read"><span class="lm-read-title">{text(language, "plain.read.title")}</span>')
-    assert body(now[read + 1]).startswith('<div class="lm-card lm-light-card">')  # right over the light
-    assert now[:read] + now[read + 1:] == then  # everything else is 53's, byte for byte
+    old_light = then[read]
+    assert body(old_light).startswith('<div class="lm-card lm-light-card">') and body(old_light).endswith("</div></div>")
+    new_light = body(now[read + 1])
+    assert new_light.startswith(body(old_light)[: -len("</div>")])  # 53's badge first, then the ⓘ and the program's sentence
+    assert 'class="lm-how" tabindex="0"' in new_light and f'<p class="lm-conclusion">{text(language, "plain.too_few.buy", days=30, due=3)}</p>' in new_light
+    assert now[:read] + [old_light] + now[read + 2:] == then  # everything else is 53's, byte for byte

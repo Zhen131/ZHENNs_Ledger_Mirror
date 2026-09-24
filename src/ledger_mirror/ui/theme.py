@@ -152,6 +152,17 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 .lm-tag-used {{ background: {ACCENT_SOFT}; color: {ACCENT_STRONG}; border: 1px solid {ACCENT}; }}
 .lm-tag-left {{ background: transparent; color: {MUTED}; border: 1px dashed {BORDER_STRONG}; font-weight: 500; }}
 .lm-tag-horizon {{ background: {SURFACE}; color: {INK}; border: 1px solid {BORDER_STRONG}; }}
+.lm-light-card {{ display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }}
+.lm-conclusion {{ flex-basis: 100%; font-size: 15px; line-height: 1.6; color: {INK}; margin: 12px 0 0 0; }}
+.lm-card .lm-light + .lm-conclusion {{ margin-top: 10px; }}
+.lm-how {{ position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+  font-size: 15px; line-height: 1; color: {MUTED}; cursor: help; outline: none; }}
+.lm-how:hover, .lm-how:focus {{ color: {ACCENT_STRONG}; background: {ACCENT_SOFT}; }}
+.lm-how:focus-visible {{ box-shadow: 0 0 0 2px {ACCENT}; }}
+.lm-how-tip {{ display: none; position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 340px; max-width: 80vw; z-index: 1000;
+  background: {INK}; color: {SHELL}; font-size: 12.5px; font-weight: 400; line-height: 1.6; text-align: left; white-space: normal;
+  padding: 10px 14px; border-radius: 12px; box-shadow: {SHADOW_SOFT}; }}
+.lm-how:hover .lm-how-tip, .lm-how:focus .lm-how-tip, .lm-how:focus-within .lm-how-tip {{ display: block; }}
 
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};

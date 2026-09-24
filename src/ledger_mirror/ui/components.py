@@ -231,11 +231,12 @@ def light_badge(level: str, kind: str, days: int, area: str = "look", language: 
 
 
 def look_result_html(result, language: str = DEFAULT_LANGUAGE) -> list[str]:
-    """Page 3's result, top to bottom: the main light; the fields; the facts; the diary's card when a diary
-    was given (with its own light); the paragraph. ``result`` is a ``LookResult``."""
+    """Page 3's result, top to bottom: the main light (55B: with its ⓘ and the program's sentence under it); the
+    fields; the facts; the diary's card when a diary was given (with its own light); the paragraph. ``result`` is a
+    ``LookResult``. The fields, facts, diary and paragraph cards are the same HTML as before 55."""
     pieces = []
     if result.light is not None:
-        pieces.append(f'<div class="lm-card lm-light-card">{light_badge(result.light.level, result.light.kind, result.light.days, "look", language)}</div>')
+        pieces.append(light_card(result.light, language))
     pieces.append(card_for("look.fields", field_rows_html(result.field_rows, language), language))
     pieces.append(card_for("look.facts", facts_html(result.fact_lines), language))
     if result.journal_lines is not None:
@@ -262,6 +263,10 @@ def look_byline(source: str, seconds: float, language: str = DEFAULT_LANGUAGE) -
 # ---------------------------------------------------------------- page 3 said plainly (55B S-3 to S-6)
 
 
+def _share_of(right: int, due: int) -> str:
+    return f"{right / due * 100:.1f}%" if due else "—"
+
+
 def reading_html(result, language: str = DEFAULT_LANGUAGE) -> str:
     """55B S-3, under the input: what the mirror read the sentence as, one tag per field it states. The fields the
     similar trades were found by are solid; the ones stated but left out to find any are dashed, with why; the
@@ -283,6 +288,37 @@ def reading_html(result, language: str = DEFAULT_LANGUAGE) -> str:
         parts.append(f'<span class="lm-read-group lm-read-horizon">{tag("horizon", result.said, "lm-tag-horizon")}'
                      f'<span class="lm-read-note">{escape(t("plain.read.horizon"))}</span></span>')
     return f'<div class="lm-read">{"".join(parts)}</div>'
+
+
+def conclusion(light, area: str = "look", language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-4, the sentence under a light, every number the light's own: how many like this one have a score at
+    its horizon and how many of those turned out right; the same for all your usual. Too few: it says so and stops.
+    ``area`` is ``look`` for the trades' light, ``journal`` for the diary's."""
+    t = translator(language)
+    kind = light.kind if area == "look" else f"journal_{light.kind}"
+    if light.level == "too_few":
+        return t(f"plain.too_few.{kind}", days=light.days, due=light.group_due)
+    usual = light.usual
+    return t(f"plain.conclusion.{kind}", days=light.days, due=light.group_due, right=light.group_right, share=_share_of(light.group_right, light.group_due),
+             usual_due=usual.due, usual_right=usual.right, usual_share=_share_of(usual.right, usual.due))
+
+
+def how_judged(kind: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """55B S-4: the small ⓘ by the main light. Its note opens on hover or keyboard focus, in CSS alone (``theme``)."""
+    from ..verdict import DRAWS, TAIL
+
+    t = translator(language)
+    note = t("plain.how.text", kind=t(f"verdict.kind.{kind}"), draws=DRAWS, tail=f"{TAIL * 100:g}%")
+    return (f'<span class="lm-how" tabindex="0" role="button" aria-label="{escape(t("plain.how.label"))}">ⓘ'
+            f'<span class="lm-how-tip" role="tooltip">{escape(note)}</span></span>')
+
+
+def light_card(light, language: str = DEFAULT_LANGUAGE) -> str:
+    """The main light's card: the badge, the ⓘ beside it, the program's sentence under it."""
+    return (
+        f'<div class="lm-card lm-light-card">{light_badge(light.level, light.kind, light.days, "look", language)}{how_judged(light.kind, language)}'
+        f'<p class="lm-conclusion">{escape(conclusion(light, "look", language))}</p></div>'
+    )
 
 
 def hint(language: str = DEFAULT_LANGUAGE) -> str:

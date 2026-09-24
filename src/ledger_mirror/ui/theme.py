@@ -174,6 +174,8 @@ html, body, .stApp {{ background: {CANVAS}; color: {INK}; }}
 /* ---- page 3's horizon switch (56B): the buttons under the light, the grey lines ---- */
 [class*="st-key-look_horizon"] {{ margin-top: 2px; }}
 .lm-horizon-note {{ font-size: 12.5px; color: {MUTED}; margin: 4px 2px 0 2px; line-height: 1.5; }}
+/* the K-line's asset buttons wrap onto a second line when their column is too narrow, instead of running under the view switch (51D) */
+[class*="st-key-kline_asset_"] [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap; row-gap: 6px; }}
 
 /* ---- the crowd's mood (54B): a tag by the main light, a dot coloured from fear (red) to greed (green) ---- */
 .lm-crowd-tag {{ display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {INK}; background: {SURFACE};

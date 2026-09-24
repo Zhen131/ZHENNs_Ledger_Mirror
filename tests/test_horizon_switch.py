@@ -198,3 +198,13 @@ def test_the_picked_horizon_is_kept_per_sentence_and_backup_not_per_language():
     assert picked_days(state, ("再追一把", "zh-CN", "b.json"), 7) == 7  # another sentence: its own horizon
     assert picked_days(state, ("追一把", "zh-CN", "other.json"), 30) == 30  # another backup: not this pick
     assert state[HORIZON_KEY] == {("追一把", "b.json"): 90}
+
+
+# ---------------------------------------------------------------- S-3: the asset buttons wrap instead of running under the switch (51D)
+
+
+def test_the_asset_buttons_wrap_inside_their_column():
+    """At 1440 wide the eighth button ran under the overview switch (51D, 56B S-3); the browser check is in 56C."""
+    from ledger_mirror.ui.theme import CSS
+
+    assert '[class*="st-key-kline_asset_"] [data-testid="stButtonGroup"] > div { flex-wrap: wrap; row-gap: 6px; }' in CSS

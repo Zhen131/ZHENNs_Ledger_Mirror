@@ -290,7 +290,7 @@ def look_template(look: Look, language: str = DEFAULT_LANGUAGE) -> str:
 
 def _model_block(facts: Facts, days: int, area: str, language: str = DEFAULT_LANGUAGE) -> list[str]:
     """The similar ones as the model reads them: what they were found by, how many of each type, and per type
-    only the light's horizon — due, right, mean. No other horizon, no worst or best, no too-recent line.
+    only the light's horizon — due, right (and their share), mean. No other horizon, no worst or best, no too-recent line.
     ``area`` picks the trades' keys (``facts``) or the diary's (``journal``)."""
     t = translator(language)
     if facts.matched.empty:
@@ -310,7 +310,7 @@ def _model_block(facts: Facts, days: int, area: str, language: str = DEFAULT_LAN
         if h is None:
             lines.append(t(f"{prefix}_none", days=days))
         else:
-            lines.append(t(prefix, days=days, due=h.due, right=h.right, mean=_pct(h.mean)))
+            lines.append(t(prefix, days=days, due=h.due, right=h.right, share=_share(h.right, h.due), mean=_pct(h.mean)))
     return lines
 
 

@@ -10,6 +10,12 @@ the paragraph must be one the fact sheet states, with the sheet's sign when
 the paragraph writes one; and the paragraph may not use the fixed words of a
 verdict the sheet does not give (both languages' words are checked). Any of
 the three failing: one rewrite with the problems named, then the template.
+
+Two more (55B S-2), against the sheet the model now reads (``Look.model_sheet``,
+the light's horizon only): every whole number left once the percentages and the
+verdicts' fixed words are taken out must be one the sheet states; and outside
+those fixed words no comparison word may stand ("better", "更差", …). They fail
+the same way: one rewrite with the problems named, then the template.
 """
 
 from __future__ import annotations
@@ -28,11 +34,11 @@ def disclaimer(language: str = DEFAULT_LANGUAGE) -> str:
     return text(language, "look.disclaimer")
 
 SYSTEM = """You write a short mirror for a trader: a few plain sentences that restate the facts you are given about their own past decisions. Rules:
-1. Use only the numbers and words in the fact sheet. Add nothing.
+1. Use only the numbers and words in the fact sheet. Add nothing. Every number you write must be one the fact sheet states. Compare only in the fact sheet's verdict words; no comparison words of your own, such as "better", "worse", "higher", "lower", "outperform" or "beat".
 2. Never tell the trader what to do. No "should", "consider", "recommend", "advice", "better to", "avoid", "wait for", "good time", "bad time". Do not use the words "buy" or "sell" as suggestions; past-tense statements of what they did are fine.
-3. Speak to the trader as "you". Keep it to 3–5 sentences. No headings, no bullet points.
+3. Speak to the trader as "you", the way a friend would say it face to face. Keep it to 2–3 sentences. No headings, no bullet points. First say what kind of moment their words were read as, then how such moments turned out and how their usual turned out.
 4. If the fact sheet says there are no similar past moments, say so in one sentence.
-5. End without any closing advice or encouragement.
+5. End without any closing advice or encouragement. Write no opening line and no closing line: no "in summary", "overall", "to sum up", "end of program".
 6. If the fact sheet gives a verdict, say it in the fact sheet's exact words; never reach a verdict of your own."""
 
 # Appended to the user message when the interface is not in English. The fact
@@ -50,6 +56,10 @@ WRITE_IN = {
         "如果事实单给了结论，照原话说，不要自己下结论；结论只有四种说法："
         + "，".join(f"{TABLES['en'][f'verdict.level.{level}']} 写「{TABLES['zh-CN'][f'verdict.level.{level}']}」" for level in LEVELS)
         + "。"
+        "只写 2～3 句，像朋友当面说话，用「你」。先说这句话被读成了什么样的时刻，再说这种时刻过去怎样、你平时怎样。"
+        "不要写开头语，不要写结束语，不要写「总之」「综上」「程序结束」这类话。"
+        "比较只用上面四种结论说法，不要用「更好」「更差」「高于」「低于」这类词。"
+        "你写的每个数字都必须是事实单里有的。"
     ),
 }
 
@@ -99,8 +109,50 @@ def verdict_problems(paragraph: str, sheet: str) -> list[str]:
     return [word for level in LEVELS if level not in given for word in level_words(level) if word.lower() in lowered]
 
 
+# ---------------------------------------------------------------- 55B S-2: whole numbers and comparison words
+
+# A number as written: 844, 1,314 (a thousands comma), 23.3.
+NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+COMPARISON_ZH = ("更好", "更差", "较好", "较差", "不如", "好于", "差于", "优于", "劣于", "高于", "低于", "强于", "弱于", "胜过", "跑赢", "跑输")
+COMPARISON_EN = re.compile(
+    r"\b(better|worse|higher|lower|outperform|outperformed|outperforms|underperform|underperformed|underperforms|beat|beats)\b", re.IGNORECASE
+)
+
+
+def _without_fixed_words(paragraph: str) -> str:
+    """The paragraph with its percentages and every verdict's fixed words, in every language, taken out."""
+    rest = PERCENT.sub(" ", paragraph)
+    for level in LEVELS:
+        for word in level_words(level):
+            rest = re.sub(re.escape(word), " ", rest, flags=re.IGNORECASE)
+    return rest
+
+
+def _numbers(text: str) -> list[str]:
+    return [number.replace(",", "") for number in NUMBER.findall(text)]
+
+
+def integer_problems(paragraph: str, sheet: str) -> list[str]:
+    """Whole numbers in the paragraph (its percentages and the verdicts' fixed words taken out first) that the
+    sheet does not state outside its percentages. "7 days", "30 days" pass: the sheet states its horizon.
+    A number with a decimal point and no percent sign must be one of the sheet's numbers."""
+    whole = {int(number) for number in _numbers(PERCENT.sub(" ", sheet)) if "." not in number}
+    every = {float(number) for number in _numbers(sheet)}
+    problems = []
+    for number in _numbers(_without_fixed_words(paragraph)):
+        if ("." in number and float(number) not in every) or ("." not in number and int(number) not in whole):
+            problems.append(number)
+    return problems
+
+
+def comparison_problems(paragraph: str) -> list[str]:
+    """Comparison words outside the verdicts' fixed words: a comparison the sheet does not make, in words of the model's own."""
+    rest = _without_fixed_words(paragraph)
+    return [word for word in COMPARISON_ZH if word in rest] + sorted({m.group(0).lower() for m in COMPARISON_EN.finditer(rest)})
+
+
 def problems_message(paragraph: str, sheet: str) -> str:
-    """What the rewrite request names; empty when the paragraph passes all three guards.
+    """What the rewrite request names; empty when the paragraph passes all five guards.
     With advice words alone it is the sentence the summarizer always sent."""
     parts = []
     if violates(paragraph):
@@ -111,6 +163,12 @@ def problems_message(paragraph: str, sheet: str) -> str:
     if verdict_problems(paragraph, sheet):
         parts.append("Your previous draft stated a verdict the fact sheet does not give (" + ", ".join(verdict_problems(paragraph, sheet))
                      + "). Say the fact sheet's verdict in its exact words, or leave it out.")
+    if integer_problems(paragraph, sheet):
+        parts.append("Your previous draft gave numbers that are not in the fact sheet (" + ", ".join(integer_problems(paragraph, sheet))
+                     + "). Use only the numbers the fact sheet states, for what it states them.")
+    if comparison_problems(paragraph):
+        parts.append("Your previous draft compared in words of its own (" + ", ".join(comparison_problems(paragraph))
+                     + "). Compare only in the fact sheet's verdict words, or leave the comparison out.")
     return " ".join(parts)
 
 

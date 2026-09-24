@@ -307,9 +307,9 @@ EN: dict[str, str] = {
     "verdict.level.too_few": "too few to judge",
     "verdict.sentence": "Compared by the {days}-day score with all your {kind}: {level}.",
     # ---- the sheet the model reads (55B S-1): only the light's horizon, no worst or best
-    "sheet.horizon": "  {days}-day scores: {due} due, {right} turned out right, mean score {mean}.",
+    "sheet.horizon": "  {days}-day scores: {due} due, {right} turned out right ({share}), mean score {mean}.",
     "sheet.horizon_none": "  {days}-day scores: none is due yet.",
-    "sheet.journal_horizon": "  Had you acted on them, the {days}-day scores: {due} due, {right} turned out right, mean score {mean}.",
+    "sheet.journal_horizon": "  Had you acted on them, the {days}-day scores: {due} due, {right} turned out right ({share}), mean score {mean}.",
     "sheet.journal_horizon_none": "  Had you acted on them, the {days}-day scores: none is due yet.",
     # ---- the diary (52B S-4): entries written without an order, their own block after the light
     "journal.none": "Diary entries written without an order that read like this: none.",
@@ -599,9 +599,9 @@ ZH: dict[str, str] = {
     "verdict.level.too_few": "次数太少，不下结论",
     "verdict.sentence": "按 {days} 天成绩，和你所有的{kind}比：{level}。",
     # ---- the sheet the model reads (55B S-1)
-    "sheet.horizon": "  {days} 天后：{due} 笔到期，{right} 笔对了，平均成绩 {mean}。",
+    "sheet.horizon": "  {days} 天后：{due} 笔到期，{right} 笔对了（{share}），平均成绩 {mean}。",
     "sheet.horizon_none": "  {days} 天后：还没有一笔到期。",
-    "sheet.journal_horizon": "  如果照着做了，{days} 天后：{due} 条到期，{right} 条对了，平均成绩 {mean}。",
+    "sheet.journal_horizon": "  如果照着做了，{days} 天后：{due} 条到期，{right} 条对了（{share}），平均成绩 {mean}。",
     "sheet.journal_horizon_none": "  如果照着做了，{days} 天后：还没有一条到期。",
     # ---- the diary (52B S-4)
     "journal.none": "只写没下单的日记里，像这样的：没有。",

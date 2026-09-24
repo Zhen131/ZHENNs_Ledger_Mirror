@@ -285,19 +285,20 @@ def look_template(look: Look, language: str = DEFAULT_LANGUAGE) -> str:
     return template_summary(look.facts, language) + text(language, "punct.sentence") + verdict_sentence(look, language)
 
 
-# ---------------------------------------------------------------- what the model reads (55B S-1, 第五节 S-8): no number, no diary
+# ---------------------------------------------------------------- what the model reads (55B S-1, 第五节 S-8, S-14): no number, no diary, no horizon
 
 
 def model_lines(look: Look, language: str = DEFAULT_LANGUAGE) -> list[str]:
-    """The sheet the model reads, worded in ``language``: the thought in fields; how far ahead the light looks, in
-    words ("a month later"); the main light's type and its verdict in fixed words. No count, share, mean or usual, no
-    other type's light, nothing of the diary: every number on page 3 is the program's — the sentence under the light
-    and the small tables. The model only says, in plain words, what the moment was read as and that verdict."""
+    """The sheet the model reads, worded in ``language``: the thought in fields; what the light compares; the main
+    light's type and its verdict in fixed words. No count, share, mean or usual, no other type's light, nothing of the
+    diary, and not how far ahead the light looks (S-14: the light's card states it): every number on page 3 is the
+    program's — the sentence under the light and the small tables. The model only says, in plain words, what the
+    moment was read as and that verdict."""
     t = translator(language)
     facts = look.facts
     kind = t(f"verdict.kind.{look.main}")
     return [
         t("facts.now", fields=_pairs(facts, facts.stated, language) or t("facts.now_nothing")),
-        t("sheet.light", kind=kind, when=t(f"sheet.when.{look.days}")),
+        t("sheet.light", kind=kind),
         t("verdict.line", kind=kind, level=t(f"verdict.level.{look.light.level}")),
     ]

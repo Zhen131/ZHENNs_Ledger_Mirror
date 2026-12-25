@@ -6,7 +6,7 @@ What you said, what you did, what happened next. The reason for each trade sits 
 
 ![Mirror page](docs/img/ui_mirror.png)
 
-*The Mirror page on the fictional sample in `samples/`: the data on it is made up.*
+*The Mirror page on the sample in `samples/`. The trades and the sentences are made up. The prices 7, 30 and 90 days later are real public market prices.*
 
 A mirror for a personal trading ledger. It reads the backup exported by [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger) and, for every trade, puts three things side by side:
 
@@ -41,7 +41,7 @@ pip install -e ".[dev,ui]"
 pytest                                             # offline: no network, no model, no Streamlit
 ```
 
-Try it on the fictional sample that ships with the repository (51 trades, 4 assets, 39 made-up sentences in Chinese and English):
+Try it on the fictional sample that ships with the repository (51 trades, 4 assets, 39 made-up sentences in Chinese and English; 4 more trades have only the note 定投, "regular buy", so the picture above counts 43 with words):
 
 ```bash
 ledger-mirror candles  samples/sample_backup.json   # one-time download of hourly candles into data/

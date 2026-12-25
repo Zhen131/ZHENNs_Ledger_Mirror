@@ -22,6 +22,44 @@
 
 镜子读中文比读英文细：英文要把情绪、打算、理由都说明白才读得全。页 3 最上面列着它读成了哪几格，读错了一眼看得见。
 
+## 命令
+
+所有命令只读一份备份文件，只写 `--data-dir`（默认 `data/`）、各命令的 `--out` 和标准输出。全局参数：`--data-dir <目录>`、`--offline`（K 线缓存有就用、不补拉，缺的时段按未到期处理并在输出里说明）。
+
+```bash
+ledger-mirror coverage    samples/sample_backup.json   # 多少笔有人话（只出笔数和比例）+ 非决策交易各原因计数
+ledger-mirror candles     samples/sample_backup.json   # 下载并缓存小时 K 线
+ledger-mirror outcomes    samples/sample_backup.json   # 每笔 1/7/30/60/90/120 天成绩
+ledger-mirror disposition samples/sample_backup.json   # 处置效应（Odean 1998）
+ledger-mirror checkup     samples/sample_backup.json   # 体检：六个指标（A2、A6 两个口径都算），只出比例和笔数；--json 另存
+ledger-mirror strict-check samples/sample_backup.json  # 按账本自己的导入规则复检一份备份文件
+ledger-mirror crowd                                     # 人群情绪：拉一次 alternative.me 的恐惧贪婪指数，存 <data-dir>/crowd/fng_daily.csv，打印最近 7 天；--offline 只读缓存；请求里不带账本的任何东西，页面只读缓存、不联网
+
+# 回忆清单 → 三份文件（来源旁注、排除名单、考卷）；清单改了就重跑，会覆盖
+ledger-mirror ingest-recall <清单.md> --backup <导出.json> --out <目录>
+
+# 演示账本：数量、手续费、金额同乘 k，现金换成一笔期初存入；生成后自动严格校验、读回、核对六个指标原件 vs 演示
+ledger-mirror make-demo <导出.json> --k <k> --cash 10000 --notes <notes_sources.json> --exclude <excluded_trade_ids.json> --gold <gold.json> --out <目录> [--show-max-k]
+
+# 下面三个要 Ollama 在跑
+ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline   # 拆格子 + 对考卷打分（39 句虚构样例是回归测试）
+ledger-mirror extract <导出.json> --notes <notes_sources.json> --gold <gold.json> --baseline          # 真实评测：--notes 里每一句都评
+ledger-mirror mirror  samples/sample_backup.json [--notes …] [--exclude …]   # 镜子表（8 格 + 来源列）、分组成绩、四格图、时间散点图
+ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"   # 找相似（不足 3 笔只列日期）→ 事实单 → 一段话
+```
+
+各命令都接受 `--exclude <excluded_trade_ids.json>`（`coverage`、`disposition`、`checkup`、`mirror`、`look`、`ui`）：这些交易和程序自己认出的非决策交易（做任务的一买一卖、空投币的卖出）照样参与持仓和现金，但不当样本。
+
+真实数据示例（文件在私人目录，输出也写去私人目录；k 只在命令行传，不写进任何文件）：
+
+```bash
+P=<private-dir>
+ledger-mirror --data-dir $P coverage <真实导出>.json --exclude $P/excluded_trade_ids.json
+ledger-mirror --data-dir $P ingest-recall $P/<清单>.md --backup <真实导出>.json --out $P
+ledger-mirror --data-dir $P --offline checkup <真实导出>.json --exclude $P/excluded_trade_ids.json
+ledger-mirror --data-dir $P make-demo <真实导出>.json --k <k> --cash 10000 --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
+```
+
 ## 演示界面
 
 三个页面，长得像账本本身（同一套配色、卡片、左侧栏），用 Streamlit 做。装好 `[ui]` 之后：
@@ -99,43 +137,6 @@ src/ledger_mirror/
   cli.py          命令行入口
 samples/          虚构样例与标准答案（v2 格子）
 tests/            离线测试（不联网、不用模型、不依赖 Streamlit）
+docs/guide.md、guide.zh.md   两份 README 的长内容
 docs/design.md    设计说明；docs/img/ 样例截图
-```
-
-## 命令
-
-所有命令只读一份备份文件，只写 `--data-dir`（默认 `data/`）、各命令的 `--out` 和标准输出。全局参数：`--data-dir <目录>`、`--offline`（K 线缓存有就用、不补拉，缺的时段按未到期处理并在输出里说明）。
-
-```bash
-ledger-mirror coverage    samples/sample_backup.json   # 多少笔有人话（只出笔数和比例）+ 非决策交易各原因计数
-ledger-mirror candles     samples/sample_backup.json   # 下载并缓存小时 K 线
-ledger-mirror outcomes    samples/sample_backup.json   # 每笔 1/7/30/60/90/120 天成绩
-ledger-mirror disposition samples/sample_backup.json   # 处置效应（Odean 1998）
-ledger-mirror checkup     samples/sample_backup.json   # 体检：六个指标（A2、A6 两个口径都算），只出比例和笔数；--json 另存
-ledger-mirror strict-check samples/sample_backup.json  # 按账本自己的导入规则复检一份备份文件
-ledger-mirror crowd                                     # 人群情绪：拉一次 alternative.me 的恐惧贪婪指数，存 <data-dir>/crowd/fng_daily.csv，打印最近 7 天；--offline 只读缓存；请求里不带账本的任何东西，页面只读缓存、不联网
-
-# 回忆清单 → 三份文件（来源旁注、排除名单、考卷）；清单改了就重跑，会覆盖
-ledger-mirror ingest-recall <清单.md> --backup <导出.json> --out <目录>
-
-# 演示账本：数量、手续费、金额同乘 k，现金换成一笔期初存入；生成后自动严格校验、读回、核对六个指标原件 vs 演示
-ledger-mirror make-demo <导出.json> --k <k> --cash 10000 --notes <notes_sources.json> --exclude <excluded_trade_ids.json> --gold <gold.json> --out <目录> [--show-max-k]
-
-# 下面三个要 Ollama 在跑
-ledger-mirror extract samples/sample_backup.json --gold samples/sample_note_labels.json --baseline   # 拆格子 + 对考卷打分（39 句虚构样例是回归测试）
-ledger-mirror extract <导出.json> --notes <notes_sources.json> --gold <gold.json> --baseline          # 真实评测：--notes 里每一句都评
-ledger-mirror mirror  samples/sample_backup.json [--notes …] [--exclude …]   # 镜子表（8 格 + 来源列）、分组成绩、四格图、时间散点图
-ledger-mirror look    samples/sample_backup.json "市场莫名其妙地涨，看不懂，先不动。"   # 找相似（不足 3 笔只列日期）→ 事实单 → 一段话
-```
-
-各命令都接受 `--exclude <excluded_trade_ids.json>`（`coverage`、`disposition`、`checkup`、`mirror`、`look`、`ui`）：这些交易和程序自己认出的非决策交易（做任务的一买一卖、空投币的卖出）照样参与持仓和现金，但不当样本。
-
-真实数据示例（文件在私人目录，输出也写去私人目录；k 只在命令行传，不写进任何文件）：
-
-```bash
-P=<private-dir>
-ledger-mirror --data-dir $P coverage <真实导出>.json --exclude $P/excluded_trade_ids.json
-ledger-mirror --data-dir $P ingest-recall $P/<清单>.md --backup <真实导出>.json --out $P
-ledger-mirror --data-dir $P --offline checkup <真实导出>.json --exclude $P/excluded_trade_ids.json
-ledger-mirror --data-dir $P make-demo <真实导出>.json --k <k> --cash 10000 --notes $P/notes_sources.json --exclude $P/excluded_trade_ids.json --gold $P/gold.json --out $P/demo
 ```

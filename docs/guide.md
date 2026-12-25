@@ -2,12 +2,6 @@
 
 [Back to the README](../README.md)
 
-A mirror for a personal trading ledger. It reads the backup exported by [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger) and, for every trade, puts three things side by side:
-
-- **what you said** — the sentence you wrote when you placed the order,
-- **what you did** — the trade itself,
-- **what happened next** — the price 7, 30 and 90 days later.
-
 ## Why a mirror
 
 A trading ledger records what you did. It cannot tell you whether you are becoming a better judge or a worse one, because the reasoning behind each trade is gone the moment the order fills. A mirror keeps that reasoning next to the outcome, so that the next time you feel the same way you can see what that feeling has cost or earned you before.
@@ -33,7 +27,7 @@ Sentences to try on page 3 (checked on both books on 2026-09-24):
 | BTC dropped quite a lot. I am calm and still bullish, so I am adding a small amount in batches, exactly as my plan says, expecting it to recover. | better than your usual | no clear difference |
 | Today is my monthly BTC day, buying one portion as my DCA plan says, whatever the price does. | no clear difference | no clear difference |
 
-The extractor reads Chinese more finely than English; in English, say how you feel, what you are doing and why (*excited*, *calm*, *panicking*; *buying*, *adding*, *selling*; *gut feeling*, *my plan*, *an influencer said*), or it may read only *positive* or *negative*. Page 3 lists the fields it read, so a misreading is visible. The same sentences in Chinese are in [`README.zh.md`](guide.zh.md#在模拟账本上试一试).
+The extractor reads Chinese more finely than English; in English, say how you feel, what you are doing and why (*excited*, *calm*, *panicking*; *buying*, *adding*, *selling*; *gut feeling*, *my plan*, *an influencer said*), or it may read only *positive* or *negative*. Page 3 lists the fields it read, so a misreading is visible. The same sentences in Chinese are in [`guide.zh.md`](guide.zh.md#在模拟账本上试一试).
 
 ## Using your own ledger
 
@@ -156,6 +150,7 @@ src/ledger_mirror/
   cli.py           command-line entry point
 samples/           the fictional sample and its answer key; simulated/ the simulated-ledger generator
 tests/             offline tests (no network, no model, no Streamlit)
+docs/guide.md, guide.zh.md   the long parts of the two READMEs
 docs/design.md     design notes; docs/img/ screenshots of the sample; docs/simulated-ledgers/ the two simulated ledgers
 ```
 

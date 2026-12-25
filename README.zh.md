@@ -6,6 +6,8 @@
 
 ![Mirror 页](docs/img/ui_mirror.png)
 
+*Mirror 页，用的是 `samples/` 里的虚构样例，画面里是虚构数据。*
+
 一面给自己用的镜子。它读 [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger) 导出的备份 JSON，把每一笔交易的三样东西摆在一起：**我说的**（下单时写的那句话）、**我做的**（交易本身）、**后来的**（7、30、90 天后价格怎么走），然后闭嘴——它永远不告诉你该买还是该卖。
 
 全部在本机跑：语言模型走 [Ollama](https://ollama.com)，唯一的联网是一次性下载公开 K 线并缓存成 CSV，账本里的任何内容都不会离开这台电脑。
@@ -61,6 +63,8 @@ ledger-mirror --data-dir $S --offline ui --demo-dir docs/simulated-ledgers/contr
 - 一道保险：输入文件名形如 `*-backup-*.json`（账本导出的命名），或旁注文件（notes、gold、排除名单）在仓库外，而 `--data-dir` 或输出路径落在仓库目录内时，程序拒绝运行。
 
 ## 现状
+
+开发已暂停，2026 年 9 月以后代码没有再改过。
 
 - 用途：德布勒森大学 DEIK.AI Challenge 2026 Demo 赛，以及 *Introduction to NLP* 课程项目。
 

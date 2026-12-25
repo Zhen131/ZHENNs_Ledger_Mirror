@@ -6,6 +6,14 @@ What you said, what you did, what happened next. The reason for each trade sits 
 
 ![Mirror page](docs/img/ui_mirror.png)
 
+*The Mirror page on the fictional sample in `samples/`: the data on it is made up.*
+
+A mirror for a personal trading ledger. It reads the backup exported by [ZHENNs_Ledger](https://github.com/Zhen131/ZHENNs_Ledger) and, for every trade, puts three things side by side:
+
+- **what you said** — the sentence you wrote when you placed the order,
+- **what you did** — the trade itself,
+- **what happened next** — the price 7, 30 and 90 days later.
+
 Then it stays quiet. The program never says "buy" or "sell", never predicts, never scores your wallet. It scores decisions, one at a time, at fixed horizons, and shows you the pattern. Every summary ends with the same sentence: *This is a summary of your own past records, not investment advice.*
 
 Everything runs on your own machine. The language model runs through [Ollama](https://ollama.com); the only network access is a one-time download of public hourly candles, cached as CSV. Nothing from the ledger leaves the computer, and the demo pages listen on `localhost` only.
@@ -68,6 +76,8 @@ What is in the two books, and sentences to try on page 3: [the guide](docs/guide
 - Reports about real data carry ratios, counts and days, never quantities or amounts.
 
 ## Status
+
+Development is paused. The code has not changed since September 2026.
 
 Pre-alpha, built in September 2026 for the DEIK.AI Challenge 2026 demo round at the University of Debrecen, and reused for the *Introduction to NLP* course project. [Limitations](docs/guide.md#status-and-limitations).
 
